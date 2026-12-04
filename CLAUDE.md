@@ -172,6 +172,29 @@ bloqueado, e antes disso um CDN inacessível devolvia página em branco sem uma
 linha de erro. Abrir o arquivo direto do disco não funciona: o navegador
 bloqueia o `data.js` por `file://`, e a página diz isso em vez de ficar branca.
 
+## Workflows
+
+| arquivo | o que faz | quando roda | escreve no repo |
+|---|---|---|---|
+| `ci.yml` | lint e testes do ETL | push, pull request | não (`contents: read`) |
+| `painel-ci.yml` | typecheck, testes e build do `web/` | push em `web/`, `data/` ou nele mesmo | não (`contents: read`) |
+| `painel.yml` | constrói o Vite e publica em `painel/` | push em `web/`; manual | **sim** |
+| `update-dashboard.yml` | baixa o zip da ANP, reconstrói o painel e commita | `0 12 5 * *` e `0 12 28 * *` (09h BRT dos dias 5 e 28); manual | **sim** |
+| `diagnostico-zip.yml` | inspeciona o zip da ANP sem escrever nada | só `workflow_dispatch` | não (`contents: read`) |
+| `vendorizar.yml` | fixa o Chart.js em `vendor/` | só `workflow_dispatch` | **sim** |
+| `sincronizar-convencoes.yml` | traz o `CONVENCOES-COMUNS.md` canônico | `17 8 * * 1`; manual | **sim** (via PR) |
+
+As duas passadas mensais do `update-dashboard.yml` não são redundância, e a
+escolha dos dias foi medida no histórico deste repositório: em 18/jul/2026 o
+arquivo da ANP ainda não trazia junho, e em 30/jul/2026 junho já estava
+completo. A ANP fecha o mês M na segunda metade de M+1, então a rodada do dia
+28 é a que costuma pegar o mês consolidado, e a do dia 5 recolhe revisões.
+É 28 e não 30 porque 29, 30 e 31 não existem em todo mês — cron nesses dias
+não dispara em fevereiro.
+
+O `update-dashboard.yml` tem `concurrency: update-dashboard`: cron e disparo
+manual ao mesmo tempo commitariam um por cima do outro.
+
 ## Convenções
 
 - **Comentário e identificador em português sem acento** (ASCII); **mensagem de
