@@ -4,7 +4,8 @@ import {
   Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import {
-  NOME_DIM, carregar, rotulos, type Dados, type Dimensao,
+  NOME_DIM, carregar, diasDesde, rotulos,
+  type Coleta, type Dados, type Dimensao,
 } from "./dados";
 import {
   fmt, fmt1, fmtPct, formatador, hhi, mediaMovel12, mesCurto, porMesECategoria,
@@ -164,6 +165,8 @@ export default function App() {
           fonte: ANP · volumes em mil m³
         </span>
       </header>
+
+      <AvisoDeColeta coleta={dados.coleta} />
 
       {produtosTardios.length > 0 && (
         <div className={foraDaJanela.length > 0 ? "aviso erro" : "aviso"}>
@@ -433,6 +436,40 @@ const tooltip = {
   contentStyle: { background: "#161b22", border: "1px solid #30363d", borderRadius: 8 },
   labelStyle: { color: "#e6edf3" },
 } as const;
+
+/** Diz, na primeira tela, que o numero exibido pode estar velho — e por quê.
+ *
+ * Sem isto, uma rotina quebrada e uma rotina em dia produzem exatamente a
+ * mesma pagina. Foi o que aconteceu entre 05/11 e 05/12 de 2026: quatro
+ * falhas, trinta dias, e o painel anunciando outubro como se fosse o mes
+ * corrente. O alarme nao pode morar so no e-mail, porque quem abre o painel
+ * nem sempre e quem recebe o e-mail.
+ */
+function AvisoDeColeta({ coleta }: { coleta: Coleta | null }) {
+  if (!coleta || coleta.estado === "ok") return null;
+  const dias = diasDesde(coleta.ultimo_sucesso);
+  const grave = coleta.nivel === "erro";
+  return (
+    <div className={grave ? "aviso erro" : "aviso ouro"}>
+      <b>Dado possivelmente desatualizado.</b>{" "}
+      A última coleta falhou{coleta.falhas_seguidas > 1
+        ? ` pela ${coleta.falhas_seguidas}ª vez seguida`
+        : ""}: {coleta.titulo ?? "causa não registrada"}.{" "}
+      {dias !== null
+        ? <>Os números abaixo são da coleta de <b>{coleta.ultimo_sucesso?.slice(0, 10)}</b>
+            {" "}({dias} dia{dias === 1 ? "" : "s"} atrás)
+            {coleta.ultimo_mes_publicado
+              ? <> e vão até <b>{coleta.ultimo_mes_publicado}</b></>
+              : null}.{" "}</>
+        : <>Não há registro de coleta bem-sucedida anterior.{" "}</>}
+      Nada foi sobrescrito: as travas de integridade seguraram o artefato
+      publicado.{" "}
+      {coleta.run
+        ? <a href={coleta.run} target="_blank" rel="noreferrer">Ver o log da rodada</a>
+        : null}
+    </div>
+  );
+}
 
 function Cartao({ rot, val, sub }: { rot: string; val: string; sub: string }) {
   return (
