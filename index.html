@@ -121,6 +121,7 @@
   </header>
 
   <div id="erroFatal" class="aviso erro" style="display:none"></div>
+  <div id="avisoColeta" class="aviso parcial" style="display:none"></div>
   <div id="avisoParcial" class="aviso parcial" style="display:none"></div>
 
   <div id="app">
@@ -236,6 +237,46 @@ function fatal(msg){
   box.style.display = 'block';
   document.getElementById('app').style.display = 'none';
 }
+
+// ===== estado da coleta =====================================================
+// O data.js so e reescrito quando a rotina termina bem. Quando ela cai, as
+// travas seguram o artefato -- o que esta certo -- e esta pagina seguia
+// exibindo o ultimo mes coletado como se fosse o corrente. Entre 05/11 e
+// 05/12 de 2026 foram trinta dias assim, com quatro falhas por duas causas
+// diferentes e nenhum sinal na tela.
+//
+// data/coleta.json e gravado em TODA rodada, inclusive nas que falham. O
+// fetch e tolerante de proposito: artefato de metadado sobre a coleta nao
+// pode derrubar a exibicao do dado.
+function avisarSeColetaFalhou(){
+  fetch('data/coleta.json', {cache: 'no-store'})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(c){
+      if (!c || c.estado === 'ok') return;
+      const box = document.getElementById('avisoColeta');
+      if (c.nivel === 'erro') box.className = 'aviso erro';
+      const dias = (function(){
+        const t = Date.parse(c.ultimo_sucesso || '');
+        return isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+      })();
+      const seguidas = c.falhas_seguidas > 1
+        ? ' pela ' + c.falhas_seguidas + 'ª vez seguida' : '';
+      const idade = dias === null
+        ? 'Não há registro de coleta bem-sucedida anterior. '
+        : 'Os números abaixo são da coleta de <b>'
+          + String(c.ultimo_sucesso).slice(0, 10) + '</b> (' + dias + ' dia'
+          + (dias === 1 ? '' : 's') + ' atrás)'
+          + (c.ultimo_mes_publicado ? ' e vão até <b>' + c.ultimo_mes_publicado + '</b>' : '')
+          + '. ';
+      box.innerHTML = '<b>Dado possivelmente desatualizado.</b> A última coleta falhou'
+        + seguidas + ': ' + (c.titulo || 'causa não registrada') + '. ' + idade
+        + 'Nada foi sobrescrito: as travas de integridade seguraram o artefato publicado.'
+        + (c.run ? ' <a href="' + c.run + '" style="color:inherit">Ver o log da rodada</a>' : '');
+      box.style.display = 'block';
+    })
+    .catch(function(){ /* sem estado, sem aviso: nao ha o que afirmar */ });
+}
+avisarSeColetaFalhou();
 (window.__chartPronto || Promise.resolve()).then(function(){
   if (window.__semDados || !window.VENDAS || !Array.isArray(window.VENDAS.rows)) {
     fatal('<b>Não consegui carregar os dados (data.js).</b> Se você abriu o arquivo direto do disco, '
