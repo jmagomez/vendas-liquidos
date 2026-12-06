@@ -50,6 +50,26 @@ PADRAO_MEMBRO_VENDAS = re.compile(r"liquidos_vendas_.*\.csv$", re.IGNORECASE)
 LAYOUT_11 = {"ano": 0, "mes": 1, "comp": 2, "prod": 4, "uf": 8, "mkt": 9, "qtd": 10}
 N_COLUNAS_11 = 11
 
+# Em 05/12/2026 (run #27) a ANP passou a gravar este membro COM cabecalho,
+# mantendo as mesmas 11 colunas na mesma ordem. Ate entao o layout era
+# escolhido por "tem cabecalho?", e o membro caiu no ramo do layout novo: a
+# trava acusou "11 colunas, esperado >= 12" e segurou a rodada. A trava
+# acertou em segurar; o criterio e que estava errado -- e o NUMERO de colunas
+# que diz onde cada campo esta, nao a presenca da primeira linha de rotulos.
+#
+# Com cabecalho presente, os nomes sao conferidos: as 11 colunas podiam ter
+# sido reordenadas no mesmo movimento, e ai ler por indice daria numero errado
+# em silencio.
+CABECALHO_11_ESPERADO = {
+    LAYOUT_11["ano"]: "ano",
+    LAYOUT_11["mes"]: "mes",
+    LAYOUT_11["comp"]: "agente",
+    LAYOUT_11["prod"]: "nome do produto",
+    LAYOUT_11["uf"]: "uf destino",
+    LAYOUT_11["mkt"]: "mercado",
+    LAYOUT_11["qtd"]: "quantidade",
+}
+
 # Teto absoluto de meses herdados. 2017 sao 12. Um numero maior significa que a
 # fonte encolheu de novo, e isso tem de parar a rotina e chamar um humano, nao
 # ser remendado. O teto vale inclusive na primeira rodada, quando ainda nao ha
