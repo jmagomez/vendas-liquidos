@@ -1,0 +1,13 @@
+{
+  "estado": "falha",
+  "nivel": "erro",
+  "ultima_tentativa": "2026-12-07T01:14:37Z",
+  "ultimo_sucesso": null,
+  "falhas_seguidas": 1,
+  "ultimo_mes_publicado": null,
+  "codigo": "erro_nao_classificado",
+  "titulo": "A rotina caiu por um erro não classificado",
+  "detalhe": "17951/803263 linhas (2.2%) invalidas — o layout da ANP provavelmente mudou. Motivos: {'campo não numérico': 17951}",
+  "data_js_tocado": false,
+  "run": "https://github.com/jmagomez/vendas-liquidos/actions/runs/47727653259"
+}
