@@ -21,12 +21,13 @@ importa update_dashboard, nao chama escrever_data_js, nao toca em data.js.
 import argparse
 import csv
 import io
-import json
 import sys
 import time
 import unicodedata
 import zipfile
 from collections import Counter
+
+import data_js
 from pathlib import Path
 
 import requests
@@ -162,6 +163,11 @@ def inspecionar_membro(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> dict:
         meses = set()
         por_ano = Counter()
         produtos = Counter()
+        # Conferencia de unidade: soma o ano nas duas convencoes e conta as
+        # formas do campo. Ver _numero_ptbr.
+        soma_decimal = Counter()
+        soma_milhar = Counter()
+        formas_por_ano: dict = {}
         linhas = invalidas = 0
         # Linha de dado que ficou na primeira posicao quando nao ha cabecalho.
         linhas_iter = r if tem_cabecalho else _com_primeira(primeira_linha, r)
@@ -179,6 +185,13 @@ def inspecionar_membro(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> dict:
             por_ano[ano] += 1
             if i_prod is not None and i_prod < len(campos):
                 produtos[campos[i_prod]] += 1
+            if i_qtd is not None and i_qtd < len(campos):
+                dec, mil, forma = _numero_ptbr(campos[i_qtd])
+                formas_por_ano.setdefault(ano, Counter())[forma] += 1
+                if dec is not None:
+                    soma_decimal[ano] += dec
+                if mil is not None:
+                    soma_milhar[ano] += mil
 
     out.update(
         linhas=linhas,
@@ -189,7 +202,10 @@ def inspecionar_membro(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> dict:
         buracos=sorted(_buracos(meses))[:12],
         linhas_por_ano=dict(sorted(por_ano.items())),
         produtos=dict(produtos.most_common(10)),
+        formas_do_campo_quantidade={a: dict(c) for a, c in sorted(formas_por_ano.items())},
     )
+    out["_soma_decimal"] = dict(sorted(soma_decimal.items()))
+    out["_soma_milhar"] = dict(sorted(soma_milhar.items()))
     out["_meses"] = sorted(meses)
     return out
 
@@ -228,11 +244,64 @@ def familia(nome: str) -> str:
 
 
 def meses_do_data_js() -> list:
-    caminho = BASE / "data.js"
-    if not caminho.exists():
-        return []
-    bruto = caminho.read_text(encoding="utf-8").strip()
-    return json.loads(bruto.removeprefix("window.VENDAS = ").rstrip(";\n"))["months"]
+    """Meses do artefato publicado, pelo contrato unico de leitura.
+
+    Antes isto reparseava o data.js a mao, com removeprefix + json.loads. Era
+    uma SEGUNDA implementacao do contrato, e ela quebrou quando o data.js
+    deixou de ser 13,9 MB de JSON e virou um carregador de 3 KB: o diagnostico
+    passou a morrer no fim, depois de 47 segundos de download, bem na hora em
+    que alguem precisava dele (run #2 do workflow, 07/12/2026). Agora usa
+    data_js.carregar, que e quem define o formato.
+    """
+    d = data_js.carregar(BASE / "data.js")
+    return (d or {}).get("months", [])
+
+
+def volume_por_ano_do_data_js() -> dict:
+    """Volume anual ja publicado, em mil m3 -- a referencia da conferencia.
+
+    E a unica medida independente que existe para dizer em que unidade um ano
+    novo da ANP vem: comparar o total que ela acabou de publicar com o total
+    que o painel ja tinha para o mesmo ano.
+    """
+    d = data_js.carregar(BASE / "data.js")
+    if not d:
+        return {}
+    por_ano = Counter()
+    for mes, volume in zip(d["months"], data_js.volume_por_mes(d)):
+        por_ano[int(mes[:4])] += volume
+    return dict(sorted(por_ano.items()))
+
+
+def _numero_ptbr(campo: str):
+    """Le o campo nas DUAS convencoes, e devolve as duas leituras.
+
+    - "virgula decimal": 1,981765 -> 1.981765   (o que o pipeline faz hoje)
+    - "ponto de milhar": 15.625.000 -> 15625000 (o que 2017 parece usar)
+
+    Nao decide qual esta certa. O diagnostico existe para MEDIR a diferenca,
+    nao para escolher por conta propria.
+    """
+    bruto = (campo or "").strip()
+    if not bruto:
+        return None, None, "vazio"
+    try:
+        decimal = float(bruto.replace(",", "."))
+    except ValueError:
+        decimal = None
+    try:
+        milhar = float(bruto.replace(".", "").replace(",", "."))
+    except ValueError:
+        milhar = None
+    if "," in bruto:
+        forma = "virgula decimal"
+    elif bruto.count(".") > 1:
+        forma = "pontos de milhar (2+)"
+    elif "." in bruto:
+        forma = "um ponto (ambiguo)"
+    else:
+        forma = "inteiro puro"
+    return decimal, milhar, forma
 
 
 def main() -> int:
@@ -254,10 +323,16 @@ def main() -> int:
     linhas_md = ["# Diagnostico do liquidos.zip da ANP", "",
                  f"- zip: {len(blob):,} bytes", f"- membros: {len(zf.infolist())}", ""]
     cobertura = {}
+    somas_decimal, somas_milhar = Counter(), Counter()
     for info in infos:
         d = inspecionar_membro(zf, info)
         fam = familia(d["nome"])
         cobertura.setdefault(fam, set()).update(d.pop("_meses", []))
+        dec = d.pop("_soma_decimal", {})
+        mil = d.pop("_soma_milhar", {})
+        if fam == "vendas":
+            somas_decimal.update(dec)
+            somas_milhar.update(mil)
         d["familia"] = fam
         print(f"--- {d['nome']}", flush=True)
         for k, v in d.items():
@@ -267,6 +342,34 @@ def main() -> int:
         linhas_md += [f"## `{d['nome']}`", ""]
         linhas_md += [f"- **{k}**: `{v}`" for k, v in d.items() if k != "nome"]
         linhas_md += [""]
+
+    # --- Conferencia de unidade, ano a ano -------------------------------
+    #
+    # A unica medida independente que existe para dizer em que unidade a ANP
+    # publicou um ano e o total que o painel JA TEM para o mesmo ano. A razao
+    # entre os dois e o fator, e ele fala por si: ~1 significa mesma unidade,
+    # ~1.000 significa que a fonte passou a publicar em m3 (o painel esta em
+    # mil m3), ~1.000.000 significa litros.
+    #
+    # Nada aqui corrige nada. Isto e um relatorio.
+    publicado = volume_por_ano_do_data_js()
+    conf = ["## Conferencia de unidade (mil m3 publicados x fonte)", "",
+            "Razao = soma do ano na fonte / volume ja publicado no data.js.",
+            "~1 = mesma unidade | ~1.000 = fonte em m3 | ~1.000.000 = fonte em litros",
+            "",
+            "| ano | publicado (mil m3) | fonte, virgula decimal | razao | fonte, ponto de milhar | razao |",
+            "|---|---|---|---|---|---|"]
+    for ano in sorted(set(publicado) | set(somas_milhar)):
+        pub = publicado.get(ano)
+        dec = somas_decimal.get(ano)
+        mil = somas_milhar.get(ano)
+        rd = f"{dec / pub:,.1f}" if pub and dec else "-"
+        rm = f"{mil / pub:,.1f}" if pub and mil else "-"
+        def _n(v):
+            return "-" if v is None else f"{v:,.1f}"
+        conf.append(f"| {ano} | {_n(pub)} | {_n(dec)} | {rd} | {_n(mil)} | {rm} |")
+    print("\n".join(conf), flush=True)
+    linhas_md += conf + [""]
 
     atuais = set(meses_do_data_js())
     vendas = cobertura.get("vendas", set())
