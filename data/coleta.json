@@ -1,13 +1,9 @@
 {
-  "estado": "falha",
-  "nivel": "erro",
-  "ultima_tentativa": "2026-12-07T01:31:46Z",
-  "ultimo_sucesso": null,
-  "falhas_seguidas": 2,
-  "ultimo_mes_publicado": null,
-  "codigo": "layout_csv",
-  "titulo": "O layout do CSV da ANP mudou",
-  "detalhe": "17951/803263 linhas (2.2%) invalidas — o layout da ANP provavelmente mudou. Motivos: {'campo não numérico': 17951}. Exemplos do que foi recusado — campo não numérico: ['2017', '1', '76 OIL DISTRIBUIDORA DE COMBUSTÍVEIS S/A', '320102001', 'Gasolina C', 'SE', 'RJ', 'SE', 'RJ', 'POSTO DE COMBUSTÍVEIS - BANDEIRA BRANCA', '15.625.000']; ['2017', '1', '76 OIL DISTRIBUIDORA DE COMBUSTÍVEIS S/A', '320102002', 'Gasolina C', 'SE', 'RJ', 'SE', 'RJ', 'POSTO DE COMBUSTÍVEIS - BANDEIRA BRANCA', '4.585.000']",
-  "data_js_tocado": false,
-  "run": "https://github.com/jmagomez/vendas-liquidos/actions/runs/47729416503"
+  "estado": "ok",
+  "nivel": "ok",
+  "ultima_tentativa": "2026-12-07T23:12:32Z",
+  "ultimo_sucesso": "2026-12-07T23:12:32Z",
+  "falhas_seguidas": 0,
+  "ultimo_mes_publicado": "2026-10",
+  "run": "https://github.com/jmagomez/vendas-liquidos/actions/runs/47941913552"
 }
