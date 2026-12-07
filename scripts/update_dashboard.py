@@ -247,6 +247,15 @@ CABECALHO_ESPERADO = {
 # Numero de campos por linha em data.js["rows"]; contrato compartilhado.
 CAMPOS = data_js.CAMPOS
 
+# Litros por mil m3. A ANP publicou 2017 em 05/11/2026 com a quantidade em
+# LITROS e ponto como separador de milhar, enquanto todo o resto da serie vem
+# em mil m3. O fator foi MEDIDO, nao deduzido: a soma de 2017 lida como
+# inteiro pt-BR da 115.953.619.100, e o total ja publicado para 2017 era
+# 115.953,6 mil m3 -- razao de exatamente 1.000.000, com os dois batendo ate a
+# quarta casa. Se a unidade fosse m3, a razao seria 1.000.
+# (scripts/inspecionar_zip.py imprime essa conferencia ano a ano.)
+LITROS_POR_MIL_M3 = 1_000_000
+
 ANO_MIN, ANO_MAX = 2000, 2100
 # Fração máxima de linhas descartadas antes de considerar que o layout mudou.
 TOLERANCIA_DESCARTE = 0.01
@@ -365,6 +374,41 @@ def agregar(conteudo: bytes, stats: dict | None = None):
                   COL_QTD, N_COLUNAS_MIN, enc, stats)
 
 
+def quantidade_em_mil_m3(campo: str) -> float:
+    """Converte o campo de quantidade para mil m3, pela NOTACAO do proprio campo.
+
+    O arquivo da ANP mistura duas convencoes, e a escolha nao pode ser por ano
+    nem por membro -- tem de ser pelo que esta escrito, porque a ANP nao avisa
+    quando muda. Medido no zip de 07/12/2026 (ver inspecionar_zip.py):
+
+      | forma do campo        | onde aparece              | significado   |
+      |-----------------------|---------------------------|---------------|
+      | `1,981765`            | 2007-2016, 2018-2026      | mil m3        |
+      | `5` (inteiro puro)    | 2007-2016, ~200 por ano   | mil m3        |
+      | `15.625` (um ponto)   | 2017, 74.480 linhas       | LITROS        |
+      | `15.625.000` (2+)     | 2017, 17.951 linhas       | LITROS        |
+
+    A separacao e limpa: em 2017 TODO campo tem ponto e nenhum tem virgula; em
+    todos os outros anos nenhum campo tem ponto. Por isso a regra e "ponto sem
+    virgula = litros", e nao "ano 2017 = litros" -- se a ANP republicar 2018
+    do mesmo jeito, isto continua certo sem ninguem tocar no codigo.
+
+    O caso `1.234,5` (ponto de milhar MAIS virgula decimal) nao ocorre hoje em
+    nenhum ano, mas e lido como pt-BR padrao: 1234,5 mil m3. A versao anterior
+    desta conta fazia `campo.replace(",", ".")` e teria levantado ValueError
+    nele.
+
+    Levanta ValueError para campo que nao seja numero -- quem chama conta isso
+    como linha invalida e a trava de layout dispara se passar da tolerancia.
+    """
+    bruto = (campo or "").strip()
+    if "," in bruto:
+        return float(bruto.replace(".", "").replace(",", "."))
+    if "." in bruto:
+        return float(bruto.replace(".", "")) / LITROS_POR_MIL_M3
+    return float(bruto)
+
+
 def _com_primeira(primeira, resto):
     yield primeira
     yield from resto
@@ -402,7 +446,7 @@ def _somar(linhas, c_ano, c_mes, c_comp, c_uf, c_mkt, c_prod, c_qtd,
         try:
             ano = int(row[COL_ANO])
             mes = int(row[COL_MES])
-            qtd = float(row[COL_QTD].replace(",", "."))
+            qtd = quantidade_em_mil_m3(row[COL_QTD])
         except ValueError:
             recusar("campo não numérico", row)
             continue
