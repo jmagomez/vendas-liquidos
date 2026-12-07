@@ -147,48 +147,53 @@ integridade sem dizer qual disparou — ver "Estado da coleta" abaixo.
 
 Nenhuma dessas foi anunciada. Assuma que a próxima também não será.
 
-## Em aberto: 2017 chegou, com outro formato numérico
+## 2017 chegou — e veio em litros
 
 Em 05/11/2026 a ANP republicou o `Liquidos_Vendas_Historico_2007_a_2017.csv`
-com **2017 incluído**. O arquivo passou de 710.832 para 803.263 linhas (+92.431,
-que são exatamente 2017), e o diagnóstico do zip confirma: 132 meses, 2007-01 a
-2017-12, sem buracos. Com os outros dois membros, o zip cobre **238 meses
-contínuos**, de 2007-01 a 2026-10. A lacuna interior que obrigava a herdar 2017
-do artefato anterior **deixou de existir**.
+com **2017 incluído**: de 710.832 para 803.263 linhas, 132 meses, 2007-01 a
+2017-12, sem buracos. Com os outros dois membros o zip cobre **238 meses
+contínuos**. A lacuna interior que obrigava a herdar 2017 do artefato anterior
+deixou de existir, e `herdados` voltou a ser vazio.
 
-**Mas as linhas de 2017 usam outra notação de quantidade**, e é por isso que a
-rotina continua parada:
+**As linhas de 2017 vêm em LITROS**, com ponto como separador de milhar,
+enquanto todo o resto da série vem em mil m³. O fator foi **medido**, não
+deduzido:
 
-| ano | exemplo do campo quantidade |
+| | |
 |---|---|
-| 2007 | `1,981765` — vírgula decimal, sem separador de milhar |
-| 2017 | `15.625.000` — ponto como separador de milhar, sem decimal |
+| soma de 2017 na fonte, lida como inteiro pt-BR | 115.953.619.100 |
+| total de 2017 já publicado no `data.js` | 115.953,6 mil m³ |
+| **razão** | **1.000.000,0** |
 
-O parser faz `float(campo.replace(",", "."))`. O efeito é assimétrico e essa é
-a parte perigosa:
+Um milhão, não mil. Como 1 mil m³ = 1.000 m³ = 1.000.000 L, a unidade é o
+litro; se fosse m³ a razão seria 1.000 e o painel passaria a exibir 2017 mil
+vezes maior que a série inteira. Os outros 19 anos dão razão 1,0. Depois da
+correção, 2017 reconstruído da fonte deu **115.953,6211** contra **115.953,6**
+herdado — 0,00% de diferença, o que também prova que são o mesmo dado.
 
-- `15.625.000` → **ValueError**, linha recusada. São 17.951 linhas (2,2% do
-  membro), e foi o que disparou a trava no run #29;
-- `15.625` → **aceito como 15,625**, quando o valor é 15.625. Erro de mil
-  vezes, sem exceção nenhuma;
-- `625` → aceito como 625, certo em magnitude mas provavelmente na unidade
-  errada.
+`scripts/inspecionar_zip.py` imprime essa conferência ano a ano, contra o zip
+real. É o jeito de refazer a medida quando a ANP mudar de novo.
 
-Ou seja: dos 92.431 registros de 2017, cerca de 19% caem alto e **os outros 81%
-entrariam silenciosamente errados** se alguém afrouxasse a trava. A trava
-protegeu a série; não a afrouxe para "destravar a rotina".
+**A conversão é por NOTAÇÃO do campo, nunca por ano** (ver
+`update_dashboard.quantidade_em_mil_m3`):
 
-**O que falta decidir, e não dá para decidir pelo código:** qual é a unidade de
-2017. O cabeçalho continua dizendo "Quantidade de Produto (mil m³)", mas
-15.625.000 mil m³ num mês, para uma distribuidora, num produto, numa UF, é
-absurdo — seriam 15,6 bilhões de m³. Lido como litros, 15.625.000 L = 15,625
-mil m³, que é a ordem de grandeza normal da série. **É hipótese, não conclusão.**
-Confirmar contra o dicionário de dados da ANP ou contra o total de 2017 que já
-está no `data.js` herdado antes de escrever qualquer conversão.
+| forma | onde aparece | significado |
+|---|---|---|
+| `1,981765` | 2007-2016, 2018-2026 | mil m³ |
+| `5` (inteiro puro) | 2007-2016, ~200 por ano | mil m³ |
+| `15.625` (um ponto) | 2017, 74.480 linhas | **litros** |
+| `15.625.000` (dois ou mais) | 2017, 17.951 linhas | **litros** |
 
-Enquanto isso não for resolvido, a rotina fica parada por decisão, e não por
-descuido: o painel exibe o aviso de dado velho e o e-mail diz exatamente isto.
+A separação é limpa: em 2017 todo campo tem ponto e nenhum tem vírgula; nos
+outros anos nenhum campo tem ponto. Amarrar a regra ao ano 2017 quebraria na
+primeira vez que a ANP republicasse 2018 do mesmo jeito.
 
+**Por que isso quase virou número errado em silêncio.** Só os 17.951 campos
+com dois pontos levantavam `ValueError`. Os outros 74.480 — os de um ponto —
+eram **aceitos**: `float("15.625")` devolve 15,625 em vez de 15.625, um erro
+de mil vezes sem exceção nenhuma. Quem tivesse afrouxado a tolerância de
+descarte para "destravar a rotina" teria publicado 81% de 2017 errado. A trava
+de layout é o que impediu isso; não a afrouxe.
 ## Estado da coleta: `data/coleta.json`
 
 Toda rodada grava este arquivo, **inclusive quando falha**. Ele existe porque
