@@ -3,6 +3,7 @@ líquidos da ANP (Liquidos_Vendas_Atual.csv), agrega por mês, companhia,
 UF de destino, mercado destinatário e produto, e grava data.js compacto."""
 import csv
 import hashlib
+import os
 import io
 import random
 import statistics
@@ -17,7 +18,39 @@ import cobertura as mod_cobertura
 import data_js
 import leitura
 import membros as mod_membros
+import coleta as mod_coleta
 import requests
+
+
+class Trava(RuntimeError):
+    """Trava de integridade que disparou, com o nome do que disparou.
+
+    Ate 12/2026 toda trava era um RuntimeError de mensagem livre, e o e-mail
+    de falha dizia apenas "se a falha veio de uma das travas de integridade
+    (layout do CSV, regressao de meses, mes fechado encolhendo)" -- sem saber
+    qual das tres, nem se o data.js havia sido tocado. O `codigo` existe para
+    que o e-mail e o painel NOMEIEM a trava em vez de listar as hipoteses.
+
+    Os codigos estao em scripts/coleta.py (TITULOS), que e quem transforma
+    isto em texto para humano.
+    """
+
+    def __init__(self, codigo: str, mensagem: str):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
+class FonteIndisponivel(Trava):
+    """A ANP nao respondeu. Severidade diferente de "o dado esta errado".
+
+    Rede caida e espera; layout mudado e trabalho. Misturar as duas foi o que
+    fez a rodada #26 (28/11/2026, oito ConnectionResetError seguidos) terminar
+    vermelha do mesmo jeito que a #27, que era um problema de verdade.
+    """
+
+    def __init__(self, mensagem: str):
+        super().__init__("fonte_indisponivel", mensagem)
+
 
 URL_ZIP = ("https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/"
            "arquivos/mdpg/liquidos.zip")
@@ -26,6 +59,9 @@ URL_CSV = ("https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/"
 ALVO_CSV = "Liquidos_Vendas_Atual.csv"
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / "data.js"
+# Onde moram os artefatos que o painel novo le (cubos, meta) e, agora, o
+# estado da coleta.
+DIR_DADOS = BASE / "data"
 # Mapa de aliases de agente regulado. Vazio por padrao: cada entrada muda
 # numero publicado e exige decisao humana registrada (ver scripts/agentes.py).
 ALIASES = Path(__file__).resolve().parent / "aliases_agentes.json"
@@ -172,7 +208,7 @@ def baixar(dormir=time.sleep, agora=time.monotonic, aleatorio=random.random):
             ultima_falha = f"{ultima_falha} | orcamento esgotado"
             break
     resumo = ", ".join(f"{m} x{modos.count(m)}" for m in dict.fromkeys(modos))
-    raise RuntimeError(
+    raise FonteIndisponivel(
         f"ANP indisponível: {len(modos)} requisição(ões) falharam em "
         f"{agora() - (limite - ORCAMENTO):.0f}s [{resumo}]. Última: {ultima_falha}")
 
@@ -247,15 +283,20 @@ def _normalizar(texto: str) -> str:
     return " ".join(t.lower().replace('"', " ").replace("-", " ").split())
 
 
-def conferir_cabecalho(cabecalho):
-    """Levanta se alguma coluna esperada nao estiver onde deveria."""
+def conferir_cabecalho(cabecalho, esperado=None):
+    """Levanta se alguma coluna esperada nao estiver onde deveria.
+
+    `esperado` e o mapa posicao -> raiz do nome. O padrao e o layout novo
+    (>= 12 colunas); o membro historico de 11 passa o mapa dele.
+    """
     erros = []
-    for pos, raiz in CABECALHO_ESPERADO.items():
+    for pos, raiz in (esperado or CABECALHO_ESPERADO).items():
         achado = _normalizar(cabecalho[pos]) if pos < len(cabecalho) else ""
         if raiz not in achado:
             erros.append(f"col {pos}: esperado ~'{raiz}', achado '{cabecalho[pos] if pos < len(cabecalho) else ''}'")
     if erros:
-        raise RuntimeError(
+        raise Trava(
+            "layout_csv",
             "cabeçalho da ANP não confere — layout mudou; data.js NÃO foi alterado. "
             + " | ".join(erros)
         )
@@ -280,25 +321,43 @@ def agregar(conteudo: bytes, stats: dict | None = None):
     if primeira is None:
         raise RuntimeError("CSV da ANP veio vazio")
 
-    # O membro historico 2007-2016 nao tem cabecalho e tem 11 colunas, com
-    # UF/mercado/quantidade deslocados um a esquerda. Le-lo com as
-    # constantes do layout novo daria numero errado sem erro nenhum.
-    if not mod_membros.parece_cabecalho(primeira):
-        if len(primeira) != mod_membros.N_COLUNAS_11:
-            raise RuntimeError(
-                f"membro sem cabecalho com {len(primeira)} colunas, esperado "
-                f"{mod_membros.N_COLUNAS_11}. Layout desconhecido; data.js NAO "
-                "foi alterado.")
+    # QUAL LAYOUT: decidido pelo NUMERO DE COLUNAS, e nao pela presenca de
+    # cabecalho. Ate 05/12/2026 o criterio era "tem cabecalho?", porque o
+    # membro historico 2007-2016 vinha sem. Nesse dia a ANP acrescentou
+    # cabecalho a ele mantendo as 11 colunas, o criterio antigo o jogou no
+    # ramo do layout novo e a trava acusou "11 colunas, esperado >= 12"
+    # (run #27). A trava acertou em segurar a rodada; o criterio e que estava
+    # errado. E a contagem de colunas que diz onde UF, mercado e quantidade
+    # estao -- no layout de 11 eles ficam em 8, 9 e 10, e no de 12 em 9, 10 e
+    # 11, porque o novo tem "Descricao do Produto" na posicao 5.
+    tem_cabecalho = mod_membros.parece_cabecalho(primeira)
+    n_colunas = len(primeira)
+
+    if n_colunas == mod_membros.N_COLUNAS_11:
+        if tem_cabecalho:
+            leitura.conferir_sem_mojibake(primeira, enc, "cabecalho")
+            conferir_cabecalho(primeira, mod_membros.CABECALHO_11_ESPERADO)
+            linhas = r                       # a primeira linha era rotulo
+        else:
+            linhas = _com_primeira(primeira, r)   # nao ha rotulo a descartar
         L = mod_membros.LAYOUT_11
-        return _somar(_com_primeira(primeira, r), L["ano"], L["mes"], L["comp"],
-                      L["uf"], L["mkt"], L["prod"], L["qtd"],
-                      mod_membros.N_COLUNAS_11, enc, stats)
+        return _somar(linhas, L["ano"], L["mes"], L["comp"], L["uf"], L["mkt"],
+                      L["prod"], L["qtd"], mod_membros.N_COLUNAS_11, enc, stats)
+
+    if not tem_cabecalho:
+        raise Trava(
+            "layout_csv",
+            f"membro sem cabecalho com {n_colunas} colunas, esperado "
+            f"{mod_membros.N_COLUNAS_11}. Layout desconhecido; data.js NAO "
+            "foi alterado.")
 
     cabecalho = primeira
-    if len(cabecalho) < N_COLUNAS_MIN:
-        raise RuntimeError(
-            f"CSV da ANP tem {len(cabecalho)} colunas, esperado >= {N_COLUNAS_MIN}. "
-            f"Layout mudou? Cabeçalho: {cabecalho}"
+    if n_colunas < N_COLUNAS_MIN:
+        raise Trava(
+            "layout_csv",
+            f"CSV da ANP tem {n_colunas} colunas — não são nem as "
+            f"{mod_membros.N_COLUNAS_11} do layout histórico nem as "
+            f">= {N_COLUNAS_MIN} do layout atual. Cabeçalho: {cabecalho}"
         )
     leitura.conferir_sem_mojibake(cabecalho, enc, "cabecalho")
     conferir_cabecalho(cabecalho)
@@ -480,7 +539,8 @@ def conferir_contra_anterior(novo, anterior):
         return
     meses_antes, meses_agora = len(anterior["months"]), len(novo["months"])
     if meses_agora < meses_antes:
-        raise RuntimeError(
+        raise Trava(
+            "regressao_de_meses",
             f"regressao: {meses_agora} meses no arquivo novo contra {meses_antes} no atual "
             f"(ultimo antes: {anterior['months'][-1]}, agora: {novo['months'][-1]}). "
             "Arquivo da ANP provavelmente veio truncado; data.js NAO foi alterado."
@@ -497,7 +557,8 @@ def conferir_contra_anterior(novo, anterior):
               f"comparacao de combinacoes fica so informativa "
               f"({linhas_antes} -> {linhas_agora})")
     elif linhas_agora < linhas_antes * 0.95:
-        raise RuntimeError(
+        raise Trava(
+            "regressao_de_meses",
             f"regressao: {linhas_agora} combinacoes contra {linhas_antes} no atual "
             f"(queda de {1 - linhas_agora / linhas_antes:.1%}). data.js NAO foi alterado."
         )
@@ -527,7 +588,8 @@ def conferir_meses_fechados(novo, anterior):
             continue
         j = idx_agora.get(mes)
         if j is None:
-            raise RuntimeError(
+            raise Trava(
+                "regressao_de_meses",
                 f"regressao: mês {mes} sumiu do arquivo novo. data.js NÃO foi alterado."
             )
         if mes in parciais_agora:
@@ -538,12 +600,14 @@ def conferir_meses_fechados(novo, anterior):
             quedas.append(f"{mes}: {antes:,.0f} -> {agora:,.0f} ({agora / antes - 1:+.1%})")
 
     if reabertos:
-        raise RuntimeError(
+        raise Trava(
+            "mes_fechado_encolheu",
             f"regressao: mês(es) já consolidado(s) voltaram a ficar incompletos "
             f"({', '.join(reabertos)}). Arquivo da ANP suspeito; data.js NÃO foi alterado."
         )
     if quedas:
-        raise RuntimeError(
+        raise Trava(
+            "mes_fechado_encolheu",
             f"regressao: mês(es) fechado(s) encolheram acima de {QUEDA_MAX_MES_FECHADO:.0%} "
             f"({' | '.join(quedas)}). data.js NÃO foi alterado."
         )
@@ -631,7 +695,8 @@ def resumir_fonte(membros, stats: dict, herdados=None) -> dict:
     }
 
 
-def main():
+def _executar() -> dict:
+    """A rotina em si. Devolve o resumo que vai para data/coleta.json."""
     anterior = carregar_anterior()
     membros = baixar()
     if isinstance(membros, (bytes, bytearray)):   # compat com rodada de 1 arquivo
@@ -704,7 +769,55 @@ def main():
               "— excluídos de médias, acumulados e do e-mail")
     for p, q in sorted(por_produto.items(), key=lambda x: -x[1]):
         print(f"[update]   {p}: {q:,.0f} mil m³ ({q / total:.1%})")
+    return {"ultimo_mes": data["ultimo_completo"]}
+
+
+def main() -> int:
+    """Executa a rotina e REGISTRA o que aconteceu, dando certo ou não.
+
+    Toda rodada deixa `data/coleta.json` atualizado. Esse arquivo é o que o
+    e-mail de falha e o painel leem para dizer o que houve — antes dele, uma
+    rodada que caía não deixava rastro algum no repositório e o painel seguia
+    exibindo o último mês coletado sem dizer que ele estava velho.
+
+    Código de saída:
+      0  rodada bem-sucedida, ou fonte indisponível há pouco tempo (aviso)
+      1  trava de integridade, ou fonte indisponível de forma persistente
+    """
+    run = None
+    servidor = os.environ.get("GITHUB_SERVER_URL")
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    run_id = os.environ.get("GITHUB_RUN_ID")
+    if servidor and repo and run_id:
+        run = f"{servidor}/{repo}/actions/runs/{run_id}"
+
+    try:
+        resumo = _executar()
+    except BaseException as exc:                    # noqa: BLE001
+        # O data.js só é escrito no fim de `_executar`, depois de todas as
+        # travas. Qualquer exceção daqui significa que ele NÃO foi tocado —
+        # e agora isso é afirmado, não suposto como no e-mail antigo.
+        codigo = getattr(exc, "codigo", None) or mod_coleta.classificar_mensagem(str(exc))
+        estado = mod_coleta.registrar_falha(
+            DIR_DADOS, codigo=codigo, detalhe=str(exc),
+            data_js_tocado=False, run=run)
+        print(mod_coleta.linha_de_log(estado), flush=True)
+        if estado["nivel"] == "aviso":
+            # Fonte fora do ar há pouco: degrada e avisa. O painel passa a
+            # exibir o aviso de dado velho; o job termina verde de propósito,
+            # porque alarme que toca a cada tropeço de rede ensina a ignorar
+            # o alarme — e o próximo, que exigir ação, vai parecer igual.
+            print(f"::warning::{estado['titulo']} — {estado['falhas_seguidas']}ª "
+                  f"rodada seguida. Degradado, não falho.")
+            return 0
+        print(f"::error::{estado['titulo']}: {str(exc)[:300]}")
+        return 1
+
+    estado = mod_coleta.registrar_sucesso(
+        DIR_DADOS, ultimo_mes=resumo.get("ultimo_mes"), run=run)
+    print(mod_coleta.linha_de_log(estado), flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

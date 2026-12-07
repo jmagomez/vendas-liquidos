@@ -56,11 +56,24 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Atualiza dados
+        id: etl
         run: |
           pip install -r requirements.txt
           python scripts/update_dashboard.py
 
+      # Sempre, inclusive quando o ETL reprova: e daqui que saem o assunto e o
+      # corpo do e-mail. Antes, o e-mail de falha era uma string fixa que
+      # listava as tres travas possiveis sem dizer qual disparou.
+      - name: Estado da coleta
+        id: coleta
+        if: always()
+        run: python scripts/resumo_falha.py >> "$GITHUB_OUTPUT"
+
+      # always(): o commit do data/coleta.json e justamente o que precisa
+      # acontecer quando a rodada falha. Sem isto, a falha nao deixa rastro no
+      # repositorio e o painel nao tem como avisar que o dado esta velho.
       - name: Commita se houver mudança
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -69,7 +82,11 @@ jobs:
             echo "::notice::data.js sem alteração — nada a commitar."
             exit 0
           fi
-          git commit -m "Atualiza dados de vendas (rotina mensal)"
+          if git diff --cached --name-only | grep -qvx 'data/coleta.json'; then
+            git commit -m "Atualiza dados de vendas (rotina mensal)"
+          else
+            git commit -m "Registra o estado da coleta (sem dado novo)"
+          fi
           # Um commit manual entre o checkout e o push derruba o push. Rebase e
           # tenta de novo antes de falhar a rotina inteira por uma corrida.
           for tentativa in 1 2 3; do
@@ -82,10 +99,11 @@ jobs:
 
       - name: Extrai resumo para o e-mail
         id: resumo
+        if: steps.coleta.outputs.nivel == 'ok'
         run: python scripts/resumo_email.py >> "$GITHUB_OUTPUT"
 
       - name: Envia e-mail com o dashboard
-        if: success() && steps.mail.outputs.ok == 'true'
+        if: success() && steps.mail.outputs.ok == 'true' && steps.coleta.outputs.nivel == 'ok'
         uses: dawidd6/action-send-mail@v24
         with:
           server_address: smtp.gmail.com
@@ -114,8 +132,11 @@ jobs:
             consumidor, ranking de companhias, concentração e exportação em CSV)</p>
             <p style="color:#888;font-size:12px">Rotina automática (dias 5 e 28) via GitHub Actions · dados abertos da ANP</p>
 
+      # always() e nao failure(): fonte indisponivel ha pouco tempo DEGRADA e
+      # termina o job verde de proposito, mas ainda assim precisa avisar. Quem
+      # decide e o nivel registrado em data/coleta.json, nao o status do job.
       - name: Notifica falha por e-mail
-        if: failure() && steps.mail.outputs.ok == 'true'
+        if: always() && steps.mail.outputs.ok == 'true' && steps.coleta.outputs.nivel != 'ok'
         uses: dawidd6/action-send-mail@v24
         with:
           server_address: smtp.gmail.com
@@ -123,12 +144,12 @@ jobs:
           secure: true
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD_ANP }}
-          subject: "⚠️ Rotina do dashboard de vendas ANP falhou (run ${{ github.run_number }})"
+          subject: "${{ steps.coleta.outputs.assunto }} (run ${{ github.run_number }})"
           to: jmagomez@gmail.com
           from: "Vendas Líquidos ANP <${{ secrets.MAIL_USERNAME }}>"
-          body: |
-            A rotina do dashboard de vendas ANP falhou. O data.js NÃO foi alterado
-            se a falha veio de uma das travas de integridade (layout do CSV,
-            regressão de meses, mês fechado encolhendo).
-
-            Log completo: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          html_body: |
+            ${{ steps.coleta.outputs.corpo }}
+            <p><a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">Log completo da rodada</a>
+            · <a href="https://jmagomez.github.io/vendas-liquidos/">Abrir o painel</a></p>
+            <p style="color:#888;font-size:12px">Rotina automática (dias 5 e 28) via GitHub Actions ·
+            o estado completo está em <code>data/coleta.json</code></p>

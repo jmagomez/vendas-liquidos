@@ -16,6 +16,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
+import coleta as mod_coleta  # noqa: E402
 import data_js  # noqa: E402
 import resumo_email  # noqa: E402
 import update_dashboard as ud  # noqa: E402
@@ -53,15 +54,33 @@ def csv_da_anp(meses_cheios=18, agentes=120, vol=100.0, ponta=None, encolher=Non
 def rodar(tmp_path, monkeypatch):
     """Roda main() com um CSV sintético e o data.js apontando para tmp_path."""
     saida = tmp_path / "data.js"
+    dados = tmp_path / "data"
     monkeypatch.setattr(ud, "OUT", saida)
+    monkeypatch.setattr(ud, "DIR_DADOS", dados)
     monkeypatch.setattr(resumo_email, "OUT", saida)
 
     def executar(conteudo):
         monkeypatch.setattr(ud, "baixar", lambda: conteudo)
-        ud.main()
+        codigo = ud.main()
+        assert codigo == 0, f"main() devolveu {codigo}: {mod_coleta.carregar(dados)}"
         return data_js.carregar(saida)
 
+    def falhar(conteudo):
+        """Roda esperando que uma trava segure, e devolve o estado registrado.
+
+        Desde 12/2026 `main()` nao propaga a excecao: ele registra a trava em
+        data/coleta.json e devolve codigo de saida. O que o teste tem de
+        garantir e o mesmo de antes (o data.js bom fica no disco) mais o que e
+        novo: que o estado diz QUAL trava foi.
+        """
+        monkeypatch.setattr(ud, "baixar", lambda: conteudo)
+        codigo = ud.main()
+        assert codigo == 1, "trava de integridade tem de reprovar a rodada"
+        return mod_coleta.carregar(dados)
+
     executar.saida = saida
+    executar.dados = dados
+    executar.falhar = falhar
     return executar
 
 
@@ -114,9 +133,11 @@ def test_segunda_rodada_com_o_mes_ja_consolidado(rodar):
 def test_arquivo_truncado_nao_sobrescreve(rodar):
     """Trava de regressão vista de fora: o data.js bom continua no disco."""
     bom = rodar(csv_da_anp(meses_cheios=18))
-    with pytest.raises(RuntimeError, match="regressao"):
-        rodar(csv_da_anp(meses_cheios=10))
+    estado = rodar.falhar(csv_da_anp(meses_cheios=10))
     assert data_js.carregar(rodar.saida)["months"] == bom["months"]
+    assert estado["codigo"] == "regressao_de_meses"
+    assert estado["data_js_tocado"] is False
+    assert "regressao" in estado["detalhe"]
 
 
 def test_mes_antigo_encolhendo_nao_sobrescreve(rodar):
@@ -126,10 +147,11 @@ def test_mes_antigo_encolhendo_nao_sobrescreve(rodar):
     um mês antigo pela metade passava por elas sem sinal nenhum.
     """
     bom = rodar(csv_da_anp(meses_cheios=18))
-    with pytest.raises(RuntimeError, match="encolheram"):
-        rodar(csv_da_anp(meses_cheios=18, encolher=(4, 0.5)))
+    estado = rodar.falhar(csv_da_anp(meses_cheios=18, encolher=(4, 0.5)))
     assert data_js.volume_por_mes(data_js.carregar(rodar.saida)) == \
         data_js.volume_por_mes(bom)
+    assert estado["codigo"] == "mes_fechado_encolheu"
+    assert "encolheram" in estado["detalhe"]
 
 
 def test_revisao_pequena_da_anp_passa_ponta_a_ponta(rodar):
@@ -142,9 +164,10 @@ def test_revisao_pequena_da_anp_passa_ponta_a_ponta(rodar):
 def test_layout_mudado_nao_sobrescreve(rodar):
     bom = rodar(csv_da_anp())
     trocado = csv_da_anp().decode("latin-1").replace("Ano;Mes", "Mes;Ano", 1)
-    with pytest.raises(RuntimeError, match="cabeçalho"):
-        rodar(trocado.encode("latin-1"))
+    estado = rodar.falhar(trocado.encode("latin-1"))
     assert data_js.carregar(rodar.saida)["months"] == bom["months"]
+    assert estado["codigo"] == "layout_csv"
+    assert "cabeçalho" in estado["detalhe"]
 
 
 def test_escrita_e_atomica_sem_deixar_temporario(rodar):

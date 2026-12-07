@@ -100,15 +100,64 @@ async function pedir<T>(arquivo: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-export type Dados = { meta: Meta; cubos: Record<Dimensao, Marginal> };
+/** Estado da ultima rodada da coleta -- ver scripts/coleta.py.
+ *
+ * O painel so sabia o que o ETL conseguiu publicar. Quando a rotina caia, o
+ * data.js e os cubos ficavam intactos (certo) e a pagina seguia exibindo o
+ * ultimo mes coletado sem dizer que ele estava velho (errado). Entre 05/11 e
+ * 05/12 de 2026 foram 30 dias assim.
+ */
+export type Coleta = {
+  estado: "ok" | "degradado" | "falha";
+  nivel: "ok" | "aviso" | "erro";
+  ultima_tentativa: string;
+  ultimo_sucesso: string | null;
+  falhas_seguidas: number;
+  ultimo_mes_publicado?: string | null;
+  codigo?: string;
+  titulo?: string;
+  detalhe?: string;
+  run?: string | null;
+};
+
+/** Pede um artefato OPCIONAL: ausencia nao e erro.
+ *
+ * coleta.json so passa a existir depois da primeira rodada com o codigo novo.
+ * Um painel que quebrasse inteiro por causa do arquivo de METADADO sobre a
+ * coleta inverteria a prioridade: o dado e que importa.
+ */
+async function pedirOpcional<T>(arquivo: string): Promise<T | null> {
+  try {
+    const r = await fetch(baseDados() + arquivo);
+    if (!r.ok) return null;
+    return (await r.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Dias corridos desde a ultima coleta bem-sucedida. */
+export function diasDesde(iso: string | null | undefined, hoje = new Date()): number | null {
+  if (!iso) return null;
+  const quando = Date.parse(iso);
+  if (Number.isNaN(quando)) return null;
+  return Math.floor((hoje.getTime() - quando) / 86_400_000);
+}
+
+export type Dados = {
+  meta: Meta;
+  cubos: Record<Dimensao, Marginal>;
+  coleta: Coleta | null;
+};
 
 export async function carregar(): Promise<Dados> {
-  const [meta, prod, uf, mkt, comp] = await Promise.all([
+  const [meta, prod, uf, mkt, comp, coleta] = await Promise.all([
     pedir<Meta>("meta.json"),
     pedir<Marginal>(ARQUIVO.prod),
     pedir<Marginal>(ARQUIVO.uf),
     pedir<Marginal>(ARQUIVO.mkt),
     pedir<Marginal>(ARQUIVO.comp),
+    pedirOpcional<Coleta>("coleta.json"),
   ]);
-  return { meta, cubos: { prod, uf, mkt, comp } };
+  return { meta, cubos: { prod, uf, mkt, comp }, coleta };
 }

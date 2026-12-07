@@ -24,9 +24,12 @@ vendas-liquidos/
 │   ├── cobertura.py          # onde a fonte passa a cobrir cada produto
 │   ├── cubos.py              # formato binário colunar + cubos marginais
 │   ├── data_js.py            # leitura/escrita do artefato (contrato único)
-│   └── resumo_email.py       # monta o resumo do e-mail mensal
+│   ├── coleta.py             # estado da rodada; grava mesmo quando ela falha
+│   ├── resumo_email.py       # monta o resumo do e-mail mensal
+│   └── resumo_falha.py       # monta o e-mail de falha a partir do estado
 ├── data/                     # artefato que o painel carrega
 │   ├── meta.json             # dimensões, marcas de qualidade, proveniência
+│   ├── coleta.json           # o que houve na última rodada, e desde quando
 │   ├── cubo.bin.gz           # 725 mil linhas, colunar, 2,1 MB
 │   └── cubo-mes-*.json       # marginais (mês × dimensão), 229 KB no total
 ├── data.js                   # carregador de 3 KB (era 13,9 MB de JSON)
@@ -72,7 +75,7 @@ O workflow lê `MAIL_PASSWORD_ANP`, não `MAIL_PASSWORD`.
 
 ## Integridade dos dados
 
-A rotina falha alto em vez de gravar dados ruins. São oito travas, e cada uma
+A rotina falha alto em vez de gravar dados ruins. São nove travas, e cada uma
 existe por causa de um jeito concreto de o número sair errado sem ninguém notar:
 
 1. **Cabeçalho conferido por nome.** Contar colunas pega inserção no fim; não
@@ -115,8 +118,43 @@ existe por causa de um jeito concreto de o número sair errado sem ninguém nota
    ser herdado do artefato anterior, ou seja, **deixou de ser reproduzível a
    partir do zip de hoje**. A divergência é reportada no artefato e aparece no
    painel; não é "corrigida", porque o arquivo é o que é.
+9. **Layout escolhido pelo número de colunas.** O zip traz dois layouts: o
+   histórico, de 11 colunas, e o atual, de 12 ou mais — a diferença é a
+   "Descrição do Produto" na posição 5, que desloca UF, mercado e quantidade
+   uma casa. Até 05/12/2026 a escolha era feita por *tem cabeçalho?*, porque o
+   membro histórico vinha sem. Nesse dia a ANP acrescentou cabeçalho a ele
+   mantendo as 11 colunas, e a rotina parou. É a contagem de colunas que diz
+   onde cada campo está; quando o membro de 11 vem com cabeçalho, os nomes
+   também são conferidos, porque uma reordenação simultânea passaria
+   despercebida e daria número errado em silêncio.
 
-Em todos os casos o `data.js` não é tocado e o workflow dispara o e-mail de falha.
+Em todos os casos o `data.js` não é tocado, o estado vai para
+`data/coleta.json` e o e-mail de falha diz **qual** trava disparou.
+
+### Quando a rotina falha, o painel avisa
+
+A rotina roda duas vezes por mês e pode ficar semanas sem conseguir publicar.
+Até 12/2026 isso era invisível: o `data.js` ficava intacto — o comportamento
+correto — e o painel seguia exibindo o último mês coletado como se fosse o
+corrente. Entre 05/11 e 05/12 de 2026 foram trinta dias assim, com quatro
+falhas por duas causas distintas e nenhum sinal na tela.
+
+Hoje toda rodada grava `data/coleta.json`, inclusive quando falha, e os dois
+painéis leem esse arquivo. Quando a última coleta não deu certo, aparece no
+topo da página um aviso com a causa, a data da última coleta boa, quantos dias
+se passaram e o link para o log — e a frase que importa: nada foi
+sobrescrito, as travas seguraram o artefato publicado.
+
+O e-mail de falha sai do mesmo arquivo, então diz a mesma coisa, com a ação
+recomendada para aquela trava específica. Fonte fora do ar e layout mudado
+pedem reações opostas — esperar contra ir olhar o site da ANP —, e por isso
+recebem textos diferentes.
+
+**Severidade assimétrica.** Fonte indisponível é tratada como espera: a 1ª e a
+2ª rodada seguidas são aviso e o job termina verde; da 3ª em diante vira erro.
+Trava de integridade é erro desde a primeira, porque esperar não conserta
+layout que mudou. Alarme que toca a cada oscilação de rede ensina a ignorar o
+alarme, e o próximo — que exigir ação — vai parecer igual aos anteriores.
 
 ### Proveniência
 
