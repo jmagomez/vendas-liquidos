@@ -75,7 +75,7 @@ O workflow lê `MAIL_PASSWORD_ANP`, não `MAIL_PASSWORD`.
 
 ## Integridade dos dados
 
-A rotina falha alto em vez de gravar dados ruins. São nove travas, e cada uma
+A rotina falha alto em vez de gravar dados ruins. São dez travas, e cada uma
 existe por causa de um jeito concreto de o número sair errado sem ninguém notar:
 
 1. **Cabeçalho conferido por nome.** Contar colunas pega inserção no fim; não
@@ -128,6 +128,14 @@ existe por causa de um jeito concreto de o número sair errado sem ninguém nota
    também são conferidos, porque uma reordenação simultânea passaria
    despercebida e daria número errado em silêncio.
 
+10. **Unidade conferida pela notação do campo.** O mesmo arquivo mistura duas
+   convenções: `1,981765` (mil m³) e `15.625.000` (litros, com ponto de
+   milhar). A segunda apareceu quando a ANP publicou 2017, em 05/11/2026. Só
+   19% desses campos levantavam erro; os outros 81% eram **aceitos com valor
+   mil vezes menor** — `float("15.625")` devolve 15,625 e não 15.625. A
+   conversão é decidida campo a campo, e o fator foi medido contra a série já
+   publicada, não arbitrado (ver abaixo).
+
 Em todos os casos o `data.js` não é tocado, o estado vai para
 `data/coleta.json` e o e-mail de falha diz **qual** trava disparou.
 
@@ -155,6 +163,32 @@ recebem textos diferentes.
 Trava de integridade é erro desde a primeira, porque esperar não conserta
 layout que mudou. Alarme que toca a cada oscilação de rede ensina a ignorar o
 alarme, e o próximo — que exigir ação — vai parecer igual aos anteriores.
+
+### 2017, e por que a unidade importa
+
+Até 11/2026 o arquivo `Historico_2007_a_2017.csv` terminava em 2016-12,
+apesar do nome: 2017 não existia em nenhum membro do zip e vinha herdado do
+artefato anterior, marcado na proveniência. Em 05/11/2026 a ANP publicou o ano
+que faltava, e a série passou a ser **238 meses contínuos derivados da fonte**,
+de 2007-01 a 2026-10, sem nada herdado.
+
+As linhas de 2017, porém, vêm em **litros**, enquanto o resto da série vem em
+mil m³. O fator foi medido contra o próprio histórico publicado:
+
+| | |
+|---|---|
+| soma de 2017 na fonte, lida como inteiro pt-BR | 115.953.619.100 |
+| total de 2017 que o painel já publicava | 115.953,6 mil m³ |
+| razão | **1.000.000** |
+
+Um milhão — o fator entre litro e mil m³. Se a unidade fosse m³, a razão seria
+mil. Depois da conversão, 2017 reconstruído da fonte deu 115.953,6211 contra
+115.953,6 herdado: **0,00% de diferença**, o que confirma a unidade e também
+que o ano herdado estava correto.
+
+A conversão é decidida pela notação de cada campo, nunca pelo ano — se a ANP
+republicar outro ano no mesmo formato, a leitura continua certa sem alteração
+de código.
 
 ### Proveniência
 
