@@ -52,8 +52,23 @@ def csv12(linhas, enc="utf-8"):
 
 
 def csv11(linhas, enc="cp1252"):
-    """Sem cabecalho, como o Liquidos_Vendas_Historico_2007_a_2017.csv."""
+    """Sem cabecalho, como o membro historico era ate 11/2026."""
     return ("\n".join(linhas) + "\n").encode(enc)
+
+
+# Cabecalho de 11 colunas que a ANP passou a gravar no membro historico.
+# Copiado LITERALMENTE da mensagem de erro do run #27 (2026-12-05), que e a
+# unica amostra que existe do arquivo novo. Mesmas colunas de antes, mesma
+# ordem; so a linha de rotulos e que nao existia.
+CAB11 = ";".join([
+    "Ano", "Mês", "Agente Regulado", "Código do Produto", "Nome do Produto",
+    "Região Origem", "UF Origem", "Região Destinatário", "UF Destino",
+    "Mercado Destinatário", "Quantidade de Produto (mil m³)",
+])
+
+
+def csv11_com_cabecalho(linhas, enc="cp1252", cabecalho=CAB11):
+    return ("\n".join([cabecalho, *linhas]) + "\n").encode(enc)
 
 
 # --- layout de 11 colunas ---------------------------------------------------
@@ -76,6 +91,65 @@ def test_sem_cabecalho_com_numero_errado_de_colunas_derruba():
     ruim = ";".join(["2016", "5"] + [""] * 6)      # 8 colunas
     with pytest.raises(RuntimeError, match="sem cabecalho|colunas"):
         ud.agregar((ruim + "\n").encode("cp1252"))
+
+
+def test_membro_historico_com_cabecalho_novo_ainda_usa_o_layout_de_11():
+    """O incidente do run #27 (2026-12-05), que parou a rotina por um mes.
+
+    A ANP acrescentou cabecalho ao membro historico mantendo as 11 colunas. O
+    codigo escolhia o layout por "tem cabecalho?", entao o membro caiu no ramo
+    do layout novo e a trava acusou "11 colunas, esperado >= 12". A trava
+    acertou em segurar; o criterio de escolha e que estava errado.
+
+    O assert que importa e o VALOR: 12,5 so sai se UF, mercado e quantidade
+    tiverem sido lidos das colunas 8, 9 e 10. Lidos como se fossem 9, 10 e 11,
+    a linha seria descartada ou somaria na chave errada.
+    """
+    agg = ud.agregar(csv11_com_cabecalho(
+        [linha11(2016, 5, uf="RJ", mkt="REVENDEDOR", qtd="12,5")]))
+    assert agg[("2016-05", "DISTRIB A", "RJ", "REVENDEDOR", "Diesel B")] == pytest.approx(12.5)
+
+
+def test_cabecalho_de_11_colunas_nao_entra_na_soma_como_dado():
+    """A linha de rotulos tem de ser descartada, e so ela."""
+    agg = ud.agregar(csv11_com_cabecalho([linha11(2016, 5, qtd="1,0"),
+                                          linha11(2016, 5, qtd="2,0")]))
+    assert agg[("2016-05", "DISTRIB A", "SP", "TRR", "Diesel B")] == pytest.approx(3.0)
+    assert len(agg) == 1
+
+
+def test_onze_colunas_reordenadas_derrubam_mesmo_com_cabecalho():
+    """Escolher o layout pelo numero de colunas nao pode virar confianca cega.
+
+    Se a ANP tivesse reordenado as 11 colunas no mesmo movimento em que
+    acrescentou o cabecalho, ler por indice daria numero errado em silencio --
+    o desfecho que este repositorio existe para evitar. Dai a conferencia dos
+    NOMES tambem no layout de 11.
+    """
+    trocado = CAB11.replace("Ano;Mês", "Mês;Ano", 1)
+    with pytest.raises(ud.Trava, match="cabeçalho") as e:
+        ud.agregar(csv11_com_cabecalho([linha11(2016, 5)], cabecalho=trocado))
+    assert e.value.codigo == "layout_csv"
+
+
+def test_onze_colunas_sem_cabecalho_continuam_funcionando():
+    """A forma antiga do arquivo nao pode parar de ser lida pela correcao."""
+    agg = ud.agregar(csv11([linha11(2016, 5, qtd="7,5")]))
+    assert agg[("2016-05", "DISTRIB A", "SP", "TRR", "Diesel B")] == pytest.approx(7.5)
+
+
+def test_numero_de_colunas_desconhecido_derruba_com_as_duas_referencias():
+    """A mensagem tem de dizer que nao e nem 11 nem >= 12, e nao so uma delas.
+
+    A mensagem antiga ("esperado >= 12") mandava procurar a mudanca no layout
+    novo quando o arquivo era o historico. Foi o que custou o diagnostico do
+    run #27.
+    """
+    cab = ";".join(["Ano", "Mês", "Agente Regulado"] + [f"c{i}" for i in range(7)])
+    with pytest.raises(ud.Trava, match="11") as e:
+        ud.agregar((cab + "\n").encode("cp1252"))
+    assert "12" in str(e.value)
+    assert e.value.codigo == "layout_csv"
 
 
 def test_cabecalho_de_12_colunas_continua_no_layout_novo():
