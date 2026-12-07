@@ -133,3 +133,28 @@ def test_data_js_expoe_produtos_e_esquema():
 
 def test_sem_anterior_nao_bloqueia():
     ud.conferir_contra_anterior({"months": ["2026-05"], "rows": []}, None)
+
+
+def test_mensagem_de_linhas_invalidas_mostra_exemplos():
+    """"17.951 linhas invalidas (campo nao numerico)" diz QUANTAS, nao O QUE.
+
+    Veio do run #28 (07/12/2026): 2,2% das linhas do membro historico foram
+    recusadas e a mensagem nao trazia uma unica linha de exemplo, entao nao
+    dava para saber se a ANP tinha mudado o separador decimal, passado a usar
+    vazio, ou deslocado uma coluna. Sem exemplo, a investigacao custa uma
+    rodada inteira do pipeline.
+    """
+    ruins = [linha(qtd="n/d") for _ in range(10)]
+    with pytest.raises(ud.Trava, match="Exemplos do que foi recusado") as e:
+        ud.agregar(csv_bytes(*ruins))
+    assert e.value.codigo == "layout_csv"
+    assert "n/d" in str(e.value)
+
+
+def test_trava_de_linhas_invalidas_e_nomeada_como_layout():
+    """Ela chegava ao e-mail como "erro nao classificado", apesar de a propria
+    mensagem dizer "o layout da ANP provavelmente mudou"."""
+    ruins = [linha(qtd="x") for _ in range(10)]
+    with pytest.raises(ud.Trava) as e:
+        ud.agregar(csv_bytes(*ruins))
+    assert e.value.codigo == "layout_csv"
