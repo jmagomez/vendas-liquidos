@@ -381,27 +381,36 @@ def _somar(linhas, c_ano, c_mes, c_comp, c_uf, c_mkt, c_prod, c_qtd,
     total = descartadas = negativas = 0
     soma_negativa = 0.0
     motivos = defaultdict(int)
+    # Amostra do que foi recusado. "17.951 linhas invalidas (campo nao
+    # numerico)" diz QUANTAS, e nao O QUE -- e sem um exemplo nao da para
+    # saber se a ANP mudou o separador decimal, passou a usar vazio, ou
+    # deslocou uma coluna. Guardar cinco valores crus custa nada e economiza
+    # uma rodada inteira de investigacao.
+    amostras: dict[str, list] = defaultdict(list)
+
+    def recusar(motivo, row):
+        nonlocal descartadas
+        descartadas += 1
+        motivos[motivo] += 1
+        if len(amostras[motivo]) < 5:
+            amostras[motivo].append(row[:14])
     for row in r:
         total += 1
         if len(row) < N_COLUNAS_MIN:
-            descartadas += 1
-            motivos["colunas de menos"] += 1
+            recusar("colunas de menos", row)
             continue
         try:
             ano = int(row[COL_ANO])
             mes = int(row[COL_MES])
             qtd = float(row[COL_QTD].replace(",", "."))
         except ValueError:
-            descartadas += 1
-            motivos["campo não numérico"] += 1
+            recusar("campo não numérico", row)
             continue
         if not (ANO_MIN <= ano <= ANO_MAX):
-            descartadas += 1
-            motivos["ano fora da faixa"] += 1
+            recusar("ano fora da faixa", row)
             continue
         if not (1 <= mes <= 12):
-            descartadas += 1
-            motivos["mês fora de 1-12"] += 1
+            recusar("mês fora de 1-12", row)
             continue
         # Quantidades negativas sao estornos/devolucoes que a propria ANP
         # publica: ~185 linhas em 116 meses, somando -11 mil m3 contra 1,3
@@ -415,11 +424,16 @@ def _somar(linhas, c_ano, c_mes, c_comp, c_uf, c_mkt, c_prod, c_qtd,
              row[COL_MKT], row[COL_PROD])] += qtd
 
     if not total:
-        raise RuntimeError("CSV da ANP não tem linhas de dados")
+        raise Trava("layout_csv", "CSV da ANP não tem linhas de dados")
     if descartadas > total * TOLERANCIA_DESCARTE:
-        raise RuntimeError(
+        exemplos = " | ".join(
+            f"{motivo}: " + "; ".join(repr(a) for a in amostras[motivo][:2])
+            for motivo in motivos)
+        raise Trava(
+            "layout_csv",
             f"{descartadas}/{total} linhas ({descartadas / total:.1%}) invalidas — "
-            f"o layout da ANP provavelmente mudou. Motivos: {dict(motivos)}"
+            f"o layout da ANP provavelmente mudou. Motivos: {dict(motivos)}. "
+            f"Exemplos do que foi recusado — {exemplos}"
         )
     if descartadas:
         print(f"[update] {descartadas}/{total} linhas descartadas: {dict(motivos)}")
