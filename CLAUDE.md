@@ -13,7 +13,7 @@ errado sem avisar ninguém.** Tudo abaixo existe por causa disso.
 
 ```bash
 # ETL (raiz) — tudo offline, nada baixa da ANP
-python -m pytest                     # 166 testes
+python -m pytest                     # 200 testes
 ruff check .
 
 python scripts/update_dashboard.py   # rodada REAL: baixa ~227 MB da ANP
@@ -21,7 +21,7 @@ python scripts/update_dashboard.py   # rodada REAL: baixa ~227 MB da ANP
 # Painel
 cd web
 npm ci                               # ci, não install — ver "Dependências"
-npm run typecheck && npm test && npm run build   # 36 testes
+npm run typecheck && npm test && npm run build   # 40 testes
 ```
 
 ## A rotina
@@ -64,6 +64,7 @@ descobriu que o histórico da ANP tinha virado três membros.
 | `data/cubo.bin.gz` | 725 mil linhas, colunar, 2,1 MB |
 | `data/cubo-mes-*.json` | marginais (mês × dimensão), 229 KB |
 | `painel/` | bundle do Vite, commitado pelo `painel.yml` |
+| `data/coleta.json` | estado da última rodada — **gravado inclusive quando ela falha** |
 
 "Consertar" um valor no artefato é o erro mais caro que existe neste
 repositório: o número volta errado na rodada seguinte e, no intervalo, ninguém
@@ -99,13 +100,18 @@ sabe que ele foi editado. Corrija o ETL e regere.
    interrompido no meio de um `write_text` deixa JSON inválido e, pior, a
    próxima rodada sem base de comparação.
 
-## As oito travas
+## As nove travas
 
 Em `update_dashboard.py`, `leitura.py`, `membros.py` e `cobertura.py`: encoding
 detectado (não assumido), mojibake, cabeçalho conferido por nome, validação por
 linha, mês da ponta não consolidado, regressão de meses/combinações/volume,
-janela comparável por produto, rótulo do arquivo contra o conteúdo. Todas
-abortam **antes** de escrever, e o workflow dispara e-mail de falha.
+janela comparável por produto, rótulo do arquivo contra o conteúdo, e a
+escolha de layout pelo número de colunas. Todas abortam **antes** de escrever.
+
+Cada uma delas é levantada como `Trava(codigo, mensagem)`, e é esse `codigo`
+que o e-mail de falha e o aviso do painel usam para **nomear** o que houve.
+Antes de 12/2026 o e-mail era uma string fixa que listava as três travas de
+integridade sem dizer qual disparou — ver "Estado da coleta" abaixo.
 
 > **Trava que dispara é hipótese sobre a origem, não bug nosso.**
 >
@@ -130,9 +136,47 @@ abortam **antes** de escrever, e o workflow dispara e-mail de falha.
 - **derruba a conexão** por minutos a fio (runs #24 e #25) — daí o orçamento de
   25 min no retry;
 - **lista o mês corrente** assim que o primeiro agente declara: em 2026-09-05,
-  agosto apareceu com 0,6% de um mês normal.
+  agosto apareceu com 0,6% de um mês normal;
+- **acrescentou cabeçalho ao membro histórico** 2007–2017, mantendo as mesmas
+  11 colunas na mesma ordem (run #27, 05/12/2026). Até então o layout era
+  escolhido por *tem cabeçalho?*, e o membro caiu no ramo do layout novo: a
+  trava acusou "11 colunas, esperado >= 12" e segurou a rodada. A trava
+  acertou; o critério é que estava errado. Hoje o layout é decidido pelo
+  **número de colunas**, e quando o membro de 11 vem com cabeçalho os nomes
+  são conferidos contra `membros.CABECALHO_11_ESPERADO`.
 
 Nenhuma dessas foi anunciada. Assuma que a próxima também não será.
+
+## Estado da coleta: `data/coleta.json`
+
+Toda rodada grava este arquivo, **inclusive quando falha**. Ele existe porque
+entre 05/11 e 05/12 de 2026 a rotina caiu quatro vezes por duas causas
+diferentes e nada no repositório registrava isso: o `data.js` ficava intacto,
+o que está certo, e o painel seguia anunciando outubro como se fosse o mês
+corrente, o que não está.
+
+| campo | para quê |
+|---|---|
+| `estado` | `ok`, `degradado` ou `falha` |
+| `nivel` | `ok`, `aviso` ou `erro` — é o que o workflow usa para decidir o e-mail |
+| `codigo` | qual trava: `layout_csv`, `regressao_de_meses`, `mes_fechado_encolheu`, `mojibake`, `fonte_indisponivel`, `erro_nao_classificado` |
+| `detalhe` | a mensagem que a trava produziu, sem reescrita |
+| `ultimo_sucesso` / `ultimo_mes_publicado` | de quando é o número que está na tela |
+| `falhas_seguidas` | a contagem que faz o aviso virar erro |
+| `data_js_tocado` | afirmação, não hipótese |
+
+**A escada de severidade é assimétrica, de propósito.** Fonte indisponível
+escala por insistência: a 1ª e a 2ª rodadas são `aviso` e o job termina
+**verde**, da 3ª em diante é `erro`. Trava de integridade é `erro` na
+primeira — esperar não conserta layout que mudou. Erro **não classificado**
+também é erro na primeira: `coleta.CODIGOS_QUE_ESCALAM` é lista de inclusão
+porque, na primeira versão, a regra "tudo que não é integridade escala" fazia
+um bug novo terminar o job verde, tratado como oscilação de rede.
+
+Ao criar uma trava nova, levante `update_dashboard.Trava("codigo", msg)` e
+acrescente o código em `coleta.TITULOS` e a ação correspondente em
+`resumo_falha.ACOES`. Sem isso ela cai em `erro_nao_classificado`, que
+funciona mas manda a pessoa ler o log.
 
 ## Painel
 
