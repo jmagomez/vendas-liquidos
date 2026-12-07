@@ -147,6 +147,48 @@ integridade sem dizer qual disparou — ver "Estado da coleta" abaixo.
 
 Nenhuma dessas foi anunciada. Assuma que a próxima também não será.
 
+## Em aberto: 2017 chegou, com outro formato numérico
+
+Em 05/11/2026 a ANP republicou o `Liquidos_Vendas_Historico_2007_a_2017.csv`
+com **2017 incluído**. O arquivo passou de 710.832 para 803.263 linhas (+92.431,
+que são exatamente 2017), e o diagnóstico do zip confirma: 132 meses, 2007-01 a
+2017-12, sem buracos. Com os outros dois membros, o zip cobre **238 meses
+contínuos**, de 2007-01 a 2026-10. A lacuna interior que obrigava a herdar 2017
+do artefato anterior **deixou de existir**.
+
+**Mas as linhas de 2017 usam outra notação de quantidade**, e é por isso que a
+rotina continua parada:
+
+| ano | exemplo do campo quantidade |
+|---|---|
+| 2007 | `1,981765` — vírgula decimal, sem separador de milhar |
+| 2017 | `15.625.000` — ponto como separador de milhar, sem decimal |
+
+O parser faz `float(campo.replace(",", "."))`. O efeito é assimétrico e essa é
+a parte perigosa:
+
+- `15.625.000` → **ValueError**, linha recusada. São 17.951 linhas (2,2% do
+  membro), e foi o que disparou a trava no run #29;
+- `15.625` → **aceito como 15,625**, quando o valor é 15.625. Erro de mil
+  vezes, sem exceção nenhuma;
+- `625` → aceito como 625, certo em magnitude mas provavelmente na unidade
+  errada.
+
+Ou seja: dos 92.431 registros de 2017, cerca de 19% caem alto e **os outros 81%
+entrariam silenciosamente errados** se alguém afrouxasse a trava. A trava
+protegeu a série; não a afrouxe para "destravar a rotina".
+
+**O que falta decidir, e não dá para decidir pelo código:** qual é a unidade de
+2017. O cabeçalho continua dizendo "Quantidade de Produto (mil m³)", mas
+15.625.000 mil m³ num mês, para uma distribuidora, num produto, numa UF, é
+absurdo — seriam 15,6 bilhões de m³. Lido como litros, 15.625.000 L = 15,625
+mil m³, que é a ordem de grandeza normal da série. **É hipótese, não conclusão.**
+Confirmar contra o dicionário de dados da ANP ou contra o total de 2017 que já
+está no `data.js` herdado antes de escrever qualquer conversão.
+
+Enquanto isso não for resolvido, a rotina fica parada por decisão, e não por
+descuido: o painel exibe o aviso de dado velho e o e-mail diz exatamente isto.
+
 ## Estado da coleta: `data/coleta.json`
 
 Toda rodada grava este arquivo, **inclusive quando falha**. Ele existe porque
