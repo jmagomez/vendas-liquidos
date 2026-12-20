@@ -307,6 +307,37 @@ manual ao mesmo tempo commitariam um por cima do outro.
 discordam, em vez de consertar em silêncio e testar uma árvore que não é a
 versionada. O dependabot vigia `pip`, `github-actions` e o `npm` de `/web`.
 
+**Os cinco bumps de `/web` são um só.** `@vitejs/plugin-react@6` exige
+`vite@^8` como peer: mesclar os PRs do Dependabot um a um (#42 vite, #43
+typescript, #44 vitest, #45 @types/node, #46 plugin-react) quebra o grafo de
+peers no meio do caminho. Eles entram juntos ou não entram.
+
+**O que a migração para TypeScript 7 exige, medido e não suposto.** Com
+`typescript@7.0.2` o `tsc -b` reprova o que hoje passa, em dois pontos — e
+nenhum deles é código de negócio:
+
+- `TS2591` nos imports `node:fs`, `node:path` e `node:url` de
+  `src/artefato.test.ts`: o compilador deixa de assumir os tipos de Node sem
+  que o `tsconfig.json` os declare;
+- `TS2882` no `import './estilo.css'` de `src/main.tsx`: import de efeito
+  colateral em CSS passa a precisar da declaração do cliente do Vite.
+
+Os dois se resolvem com `types: ["node", "vite/client"]` no `tsconfig.json` e
+um `src/vite-env.d.ts` com a referência do Vite — ambos já aplicados, e ambos
+**inofensivos no toolchain atual** (conferido: com vite 6 e TS 5.7, typecheck,
+40 testes e build seguem verdes).
+
+**O `vite@8` troca o Rollup pelo Rolldown**, e o Rolldown falha ao resolver
+`react-is` (peer transitivo do recharts) se a árvore estiver incompleta — foi
+o que aconteceu ao instalar com `--legacy-peer-deps`. Com a árvore correta, o
+build passa (416 módulos, 719 kB).
+
+**Atenção ao npm do runner:** o `npm 10.9.9` que vem com o Node 22 **quebra**
+ao resolver o grafo de peers do `vitest@5`
+(`TypeError: Cannot read properties of null (reading 'edgesOut')`, no
+arborist). O lock dos cinco bumps precisa ser gerado com npm 11+, senão o
+`npm ci` do `painel-ci.yml` não tem o que instalar.
+
 ## Fluxo de trabalho
 
 - **Mudança entra por pull request**, com CI verde (`ci.yml` roda pytest e
