@@ -26,10 +26,9 @@ import time
 import unicodedata
 import zipfile
 from collections import Counter
-
-import data_js
 from pathlib import Path
 
+import data_js
 import requests
 
 BASE = Path(__file__).resolve().parents[1]
