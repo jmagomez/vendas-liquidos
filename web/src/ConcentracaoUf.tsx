@@ -91,7 +91,7 @@ export default function ConcentracaoUf({ dados, meses, rotuloJanela }:
                 contentStyle={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 8 }}
                 labelStyle={{ color: "#e6edf3" }}
                 formatter={formatador((v) => fmt.format(v))} />
-              <Bar dataKey="hhi" name="HHI">
+              <Bar isAnimationActive={false} dataKey="hhi" name="HHI">
                 {linhas.slice(0, 15).map((d, i) => (
                   <Cell key={i} fill={(d.hhi ?? 0) >= ALTO ? "#f85149"
                                     : (d.hhi ?? 0) >= MODERADO ? "#d29922" : "#3fb950"} />
