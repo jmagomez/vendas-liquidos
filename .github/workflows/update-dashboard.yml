@@ -17,6 +17,7 @@ on:
     # A do dia 5 continua servindo de rede: recolhe revisões da ANP e repete se
     # a do dia 28 tiver pego o mês ainda em formação.
     - cron: "0 12 5 * *"    # dia 5, 12:00 UTC (9h em Brasília)
+    - cron: "0 12 20 * *"   # dia 20 — em dez/2026 a ANP publicou no dia 17
     - cron: "0 12 28 * *"   # dia 28, 12:00 UTC — último dia presente em todo mês
   workflow_dispatch: {}     # permite rodar manualmente na aba Actions
 
