@@ -26,12 +26,13 @@ npm run typecheck && npm test && npm run build   # 40 testes
 
 ## A rotina
 
-`update-dashboard.yml` roda **dias 5 e 28, 12:00 UTC** (9h de Brasília), e
-também sob demanda. Duas passadas de propósito: **a ANP não fecha o mês
+`update-dashboard.yml` roda **dias 5, 20 e 28, 12:00 UTC** (9h de Brasília), e
+também sob demanda. Três passadas de propósito: **a ANP não fecha o mês
 anterior no dia 5** — ela fecha o mês M na segunda metade de M+1, medido no
 histórico deste repositório (18/jul/2026 o arquivo não trazia junho; 30/jul já
-trazia). A do dia 28 é a que costuma pegar o mês consolidado; a do dia 5
-recolhe revisões e serve de rede.
+trazia). A do dia 20 pega o mês quando a ANP publica cedo (em dez/2026 o arquivo
+saiu no dia 17); a do dia 28 cobre quando ela atrasa; a do dia 5 recolhe
+revisões e serve de rede.
 
 **28 e não 30**: 29, 30 e 31 não existem em todo mês, e um cron nesses dias
 simplesmente não dispara em fevereiro.
@@ -43,7 +44,7 @@ O resumo do e-mail sai de `scripts/resumo_email.py`, que escreve pares
 
 | workflow | quando | escreve? |
 |---|---|---|
-| `update-dashboard.yml` | dias 5 e 28 + manual | **sim** — commita `data.js` e `data/` |
+| `update-dashboard.yml` | dias 5, 20 e 28 + manual | **sim** — commita `data.js` e `data/` |
 | `painel.yml` | push em `web/**` + manual | **sim** — commita `painel/` pelo bot |
 | `ci.yml` | push/PR | não — pytest e ruff |
 | `painel-ci.yml` | push/PR em `web/**` e `data/**` | não — tsc, vitest, build |
@@ -270,16 +271,17 @@ bloqueia o `data.js` por `file://`, e a página diz isso em vez de ficar branca.
 | `ci.yml` | lint e testes do ETL | push, pull request | não (`contents: read`) |
 | `painel-ci.yml` | typecheck, testes e build do `web/` | push em `web/`, `data/` ou nele mesmo | não (`contents: read`) |
 | `painel.yml` | constrói o Vite e publica em `painel/` | push em `web/`; manual | **sim** |
-| `update-dashboard.yml` | baixa o zip da ANP, reconstrói o painel e commita | `0 12 5 * *` e `0 12 28 * *` (09h BRT dos dias 5 e 28); manual | **sim** |
+| `update-dashboard.yml` | baixa o zip da ANP, reconstrói o painel e commita | `0 12 5 * *`, `0 12 20 * *` e `0 12 28 * *` (09h BRT dos dias 5, 20 e 28); manual | **sim** |
 | `diagnostico-zip.yml` | inspeciona o zip da ANP sem escrever nada | só `workflow_dispatch` | não (`contents: read`) |
 | `vendorizar.yml` | fixa o Chart.js em `vendor/` | só `workflow_dispatch` | **sim** |
 | `sincronizar-convencoes.yml` | traz o `CONVENCOES-COMUNS.md` canônico | `17 8 * * 1`; manual | **sim** (via PR) |
 
-As duas passadas mensais do `update-dashboard.yml` não são redundância, e a
+As três passadas mensais do `update-dashboard.yml` não são redundância, e a
 escolha dos dias foi medida no histórico deste repositório: em 18/jul/2026 o
 arquivo da ANP ainda não trazia junho, e em 30/jul/2026 junho já estava
 completo. A ANP fecha o mês M na segunda metade de M+1, então a rodada do dia
-28 é a que costuma pegar o mês consolidado, e a do dia 5 recolhe revisões.
+20 adianta o mês quando a publicação sai cedo (dia 17 em dez/2026), a do dia 28
+cobre o atraso, e a do dia 5 recolhe revisões.
 É 28 e não 30 porque 29, 30 e 31 não existem em todo mês — cron nesses dias
 não dispara em fevereiro.
 
