@@ -8,7 +8,7 @@ import {
   type Coleta, type Dados, type Dimensao,
 } from "./dados";
 import {
-  fmt, fmt1, fmtPct, formatador, hhi, mediaMovel12, mesCurto, porMesECategoria,
+  fmt, fmt1, fmtPct, formatador, hhi, mediaMovel12, mesCurto, mesTexto, porMesECategoria,
   serieDaCategoria, totalPorMes, variacaoAnual,
 } from "./financeiro";
 import { cr, otto } from "./setor";
@@ -94,7 +94,7 @@ export default function App() {
   const melhor = fechados.reduce((a, i) => (serie[i]! > serie[a]! ? i : a), fechados[0] ?? 0);
   const ativos = porComp[iUltimo]?.filter((v) => v > 0).length ?? 0;
   const mesesFechados = new Set(fechados);
-  const rotuloJanela = `${meta.months[desde]} a ${meta.ultimo_completo}`;
+  const rotuloJanela = `${mesTexto(meta.months[desde])} a ${mesTexto(meta.ultimo_completo)}`;
 
   const serieChart = faixa.map((i) => ({
     mes: mesCurto(meta.months[i]!), v: serie[i], mm: mm12[i],
@@ -161,7 +161,7 @@ export default function App() {
       <header>
         <h1><span className="h1a">Combustíveis Líquidos</span> — Vendas por distribuidora</h1>
         <span className="periodo">
-          {meta.months[0]} a <b>{meta.ultimo_completo}</b> consolidado · coletado em {meta.updated}<br />
+          {mesTexto(meta.months[0])} a <b>{mesTexto(meta.ultimo_completo)}</b> consolidado · coletado em {meta.updated}<br />
           fonte: ANP · volumes em mil m³
         </span>
       </header>
@@ -238,7 +238,7 @@ export default function App() {
               .sort((a, b) => a - b)
               .map((i) => (
                 <option key={i} value={i}>
-                  {meta.months[i]}{i < iComp ? " ⚠ sem cobertura completa" : ""}
+                  {mesTexto(meta.months[i])}{i < iComp ? " ⚠ sem cobertura completa" : ""}
                 </option>
               ))}
           </select>
@@ -248,10 +248,10 @@ export default function App() {
       <div className="cartoes">
         <Cartao rot="Volume total" val={fmt.format(total)} sub="mil m³ no recorte (meses fechados)" />
         <Cartao rot="Média mensal" val={fmt.format(media)} sub="mil m³ por mês" />
-        <Cartao rot="Melhor mês" val={meta.months[melhor] ?? "—"}
+        <Cartao rot="Melhor mês" val={mesTexto(meta.months[melhor])}
                 sub={`${fmt.format(serie[melhor] ?? 0)} mil m³`} />
         <Cartao rot="Agentes ativos" val={String(ativos)}
-                sub={`com venda em ${meta.ultimo_completo}`} />
+                sub={`com venda em ${mesTexto(meta.ultimo_completo)}`} />
       </div>
 
       <Painel titulo="Vendas mensais (mil m³) e média móvel de 12 meses"
@@ -263,13 +263,13 @@ export default function App() {
             <YAxis {...EIXO} tickFormatter={(v: number) => fmt.format(v)} />
             <Tooltip {...tooltip} formatter={formatador((v) => fmt1.format(v))} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar dataKey="v" name="Vendas" fill="#58a6ff">
+            <Bar isAnimationActive={false} dataKey="v" name="Vendas" fill="#58a6ff">
               {serieChart.map((p, i) => (
                 <Cell key={i} fill={p.semCobertura ? "#f85149"
                                   : p.parcial ? "#d29922" : "#58a6ff"} />
               ))}
             </Bar>
-            <Line type="monotone" dataKey="mm" name="Média móvel 12m" stroke="#3fb950"
+            <Line isAnimationActive={false} type="monotone" dataKey="mm" name="Média móvel 12m" stroke="#3fb950"
                   dot={false} strokeWidth={2} connectNulls={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -283,7 +283,7 @@ export default function App() {
             <XAxis dataKey="mes" {...EIXO} minTickGap={40} />
             <YAxis {...EIXO} tickFormatter={(v: number) => `${fmt.format(v)}%`} />
             <Tooltip {...tooltip} formatter={formatador((v) => `${fmtPct.format(v)}%`)} />
-            <Bar dataKey="yoy" name="Variação a/a">
+            <Bar isAnimationActive={false} dataKey="yoy" name="Variação a/a">
               {serieChart.map((p, i) => (
                 <Cell key={i} fill={(p.yoy ?? 0) >= 0 ? "#3fb950" : "#f85149"} />
               ))}
@@ -297,7 +297,7 @@ export default function App() {
                 nota="Um litro de hidratado não substitui um litro de gasolina C: rende cerca de 73% da energia. A linha de volume está no gráfico junto com as de energia justamente para mostrar o tamanho do erro de ler o mix por litro. 'Etanol total' soma o hidratado com o anidro misturado na gasolina C — com E30, quase um terço do que se vende como gasolina é etanol.">
           {ottoUlt && (
             <div className="cartoes" style={{ marginBottom: 14 }}>
-              <Cartao rot={`Etanol no ciclo Otto — ${meta.ultimo_completo}`}
+              <Cartao rot={`Etanol no ciclo Otto — ${mesTexto(meta.ultimo_completo)}`}
                       val={`${fmtPct.format(ottoUlt.penetracaoEtanol)}%`}
                       sub="da energia (hidratado + anidro)" />
               <Cartao rot="Só hidratado"
@@ -318,11 +318,11 @@ export default function App() {
               <YAxis {...EIXO} tickFormatter={(v: number) => `${fmt.format(v)}%`} />
               <Tooltip {...tooltip} formatter={formatador((v) => `${fmtPct.format(v)}%`)} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Area type="monotone" dataKey="etanol" name="Etanol total (energia)"
+              <Area isAnimationActive={false} type="monotone" dataKey="etanol" name="Etanol total (energia)"
                     stroke="#3fb950" fill="rgba(63,185,80,.15)" connectNulls={false} />
-              <Line type="monotone" dataKey="hidratadoEnergia" name="Hidratado (energia)"
+              <Line isAnimationActive={false} type="monotone" dataKey="hidratadoEnergia" name="Hidratado (energia)"
                     stroke="#58a6ff" dot={false} strokeWidth={2} connectNulls={false} />
-              <Line type="monotone" dataKey="hidratadoVolume" name="Hidratado (volume)"
+              <Line isAnimationActive={false} type="monotone" dataKey="hidratadoVolume" name="Hidratado (volume)"
                     stroke="#d29922" dot={false} strokeWidth={2} strokeDasharray="4 3"
                     connectNulls={false} />
             </ComposedChart>
@@ -350,7 +350,7 @@ export default function App() {
         <Mix dados={mixChart(porMkt, meta.mkts)} nomes={meta.mkts} />
       </Painel>
 
-      <Painel titulo={`Ranking de agentes — ${meta.ultimo_completo}`}
+      <Painel titulo={`Ranking de agentes — ${mesTexto(meta.ultimo_completo)}`}
               nota="Participação no último mês consolidado. HHI é a soma dos quadrados das participações, em pontos; CR4 é a soma dos quatro maiores. Os dois erram de formas diferentes: quatro agentes de 25% e um de 60% com muitos pequenos dão HHI parecido e CR4 bem distinto.">
         <div style={{ marginBottom: 14 }}>
           <b style={{ fontSize: "1.1rem" }}>HHI {fmt.format(hhi(linhaUlt) ?? 0)}</b>{" "}
@@ -386,9 +386,9 @@ export default function App() {
                    tickFormatter={(v: number) => `${fmt.format(v)}%`} />
             <Tooltip {...tooltip} formatter={formatador((v) => fmt1.format(v))} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Area yAxisId="h" type="monotone" dataKey="hhi" name="HHI (pontos)"
+            <Area isAnimationActive={false} yAxisId="h" type="monotone" dataKey="hhi" name="HHI (pontos)"
                   stroke="#a371f7" fill="rgba(163,113,247,.18)" />
-            <Line yAxisId="c" type="monotone" dataKey="cr4" name="CR4 (%)"
+            <Line isAnimationActive={false} yAxisId="c" type="monotone" dataKey="cr4" name="CR4 (%)"
                   stroke="#39c5cf" dot={false} strokeWidth={2} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -403,7 +403,7 @@ export default function App() {
             <XAxis type="number" {...EIXO} tickFormatter={(v: number) => fmt.format(v)} />
             <YAxis type="category" dataKey="nome" {...EIXO} width={40} />
             <Tooltip {...tooltip} formatter={formatador((v) => fmt.format(v))} />
-            <Bar dataKey="v" name="mil m³" fill="#58a6ff" />
+            <Bar isAnimationActive={false} dataKey="v" name="mil m³" fill="#58a6ff" />
           </BarChart>
         </ResponsiveContainer>
         {volNaoGeo.length > 0 && (
@@ -502,7 +502,7 @@ function Mix({ dados, nomes }: { dados: Record<string, number | string>[]; nomes
         <Tooltip {...tooltip} formatter={formatador((v) => `${fmtPct.format(v)}%`)} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
         {nomes.map((nome, i) => (
-          <Area key={nome} type="monotone" dataKey={nome} stackId="1"
+          <Area isAnimationActive={false} key={nome} type="monotone" dataKey={nome} stackId="1"
                 stroke={CORES[i % CORES.length]} fill={CORES[i % CORES.length]} />
         ))}
       </AreaChart>

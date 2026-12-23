@@ -99,6 +99,11 @@ export function mesCurto(ym: string): string {
   return `${MESES[Number(m) - 1]}/${a}`;
 }
 
+/** Como mesCurto, para texto corrido: sem mes, o travessao de "sem valor". */
+export function mesTexto(ym: string | null | undefined): string {
+  return ym ? mesCurto(ym) : "—";
+}
+
 /**
  * Adapta um formatador numerico a assinatura do `formatter` do Tooltip.
  *
