@@ -79,6 +79,9 @@
   .chart-box.h-md { height:340px; }
   .chart-box.h-pie { height:380px; }
   .duplo { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  /* Sem isto a coluna nao encolhe abaixo do canvas: ao girar o tablet ou alargar
+     a janela (1 para 2 colunas), a pagina ficava ate 370px maior que a tela. */
+  .duplo > * { min-width:0; }
   .tabela-wrap { overflow-x:auto; }
   table.rank { width:100%; border-collapse:collapse; font-size:.8rem; font-variant-numeric:tabular-nums; }
   table.rank th { text-align:right; color:var(--muted); font-weight:500; font-size:.7rem; text-transform:uppercase;
