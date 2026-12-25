@@ -131,7 +131,7 @@ jobs:
             <p><a href="https://jmagomez.github.io/vendas-liquidos/">Abrir o dashboard completo</a>
             (vendas mensais com média móvel 12m, variação a/a, mix por combustível e por tipo de
             consumidor, ranking de companhias, concentração e exportação em CSV)</p>
-            <p style="color:#888;font-size:12px">Rotina automática (dias 5 e 28) via GitHub Actions · dados abertos da ANP</p>
+            <p style="color:#888;font-size:12px">Rotina automática (dias 5, 20 e 28) via GitHub Actions · dados abertos da ANP</p>
 
       # always() e nao failure(): fonte indisponivel ha pouco tempo DEGRADA e
       # termina o job verde de proposito, mas ainda assim precisa avisar. Quem
@@ -152,5 +152,5 @@ jobs:
             ${{ steps.coleta.outputs.corpo }}
             <p><a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">Log completo da rodada</a>
             · <a href="https://jmagomez.github.io/vendas-liquidos/">Abrir o painel</a></p>
-            <p style="color:#888;font-size:12px">Rotina automática (dias 5 e 28) via GitHub Actions ·
+            <p style="color:#888;font-size:12px">Rotina automática (dias 5, 20 e 28) via GitHub Actions ·
             o estado completo está em <code>data/coleta.json</code></p>
