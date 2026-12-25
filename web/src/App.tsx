@@ -359,6 +359,7 @@ export default function App() {
             {ranking.length ? ` · líder ${ranking[0]!.nome} com ${fmtPct.format(ranking[0]!.v / totUlt * 100)}%` : ""}
           </span>
         </div>
+        <div className="rolagem">
         <table className="rank">
           <thead><tr><th>Agente regulado</th><th>Volume (mil m³)</th><th>Participação</th></tr></thead>
           <tbody>
@@ -371,6 +372,7 @@ export default function App() {
             ))}
           </tbody>
         </table>
+        </div>
       </Painel>
 
       <Painel titulo="Concentração (HHI e CR4) ao longo do tempo" nota="Por agente regulado, mês a mês. Agente regulado ≠ grupo econômico: grupos com mais de uma razão social aparecem separados, então este HHI é um piso da concentração real.">
