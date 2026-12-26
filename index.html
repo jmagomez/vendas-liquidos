@@ -417,7 +417,7 @@ const proveniencia = F ? '<br>Origem: <code>Liquidos_Vendas_Atual.csv</code> · 
   + (F.bytes ? ` · ${nf.format(F.bytes/1e6)} MB` : '')
   + (F.linhas ? ` · ${nf.format(F.linhas)} linhas lidas` : '')
   + (F.descartadas ? ` · ${nf.format(F.descartadas)} descartadas` : '')
-  + (F.baixado_em ? ` · baixado em ${F.baixado_em}` : '') : '';
+  + (F.baixado_em ? ` · baixado em ${F.baixado_em.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}).*/, '$3/$2/$1 às $4 (UTC)')}` : '') : '';
 el('footerTxt').innerHTML =
   'Vendas de combustíveis líquidos por agente regulado — dados abertos da ANP · volumes em mil m³, '
   + 'agregados por mês, companhia, UF de destino, mercado destinatário e produto.<br>'
