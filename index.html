@@ -696,7 +696,7 @@ const pieLabels = {
       const arc = meta.data[i];
       if (!arc) continue;
       const ang = (arc.startAngle + arc.endAngle) / 2;
-      const pct = (data[i]/tot*100).toFixed(1) + '%';
+      const pct = nfp.format(data[i]/tot*100) + '%';
       const nome = apelido(String(chart.data.labels[i]));
       const pequena = (arc.endAngle - arc.startAngle) < 0.35; // fatia estreita: rótulo do lado de fora
       const r = pequena ? arc.outerRadius + (MOBILE?12:18) : (arc.innerRadius + arc.outerRadius) / 2;
@@ -722,7 +722,7 @@ const pieChart = new Chart(el('pieChart'), {
       legend:{ position:MOBILE?'bottom':'right', labels:{boxWidth:12, font:{size:MOBILE?9:11}} },
       tooltip:{callbacks:{label:c=>{
         const tot = c.dataset.data.reduce((a,b)=>a+b,0);
-        return `${c.label}: ${nf1.format(c.raw)} mil m³ (${(c.raw/tot*100).toFixed(1)}%)`;
+        return `${c.label}: ${nf1.format(c.raw)} mil m³ (${nfp.format(c.raw/tot*100)}%)`;
       }}}
     } }
 });
@@ -1001,7 +1001,7 @@ function refresh(){
   el('cBestSub').textContent = total>0 && bi>=0 ? nf.format(byMonth[bi])+' mil m³' : '';
   if (fc!==-1){
     const pieTot = byCompPie.reduce((a,b)=>a+b,0);
-    el('cComp').textContent = pieTot>0 ? (byCompPie[fc]/pieTot*100).toFixed(1)+'%' : '—';
+    el('cComp').textContent = pieTot>0 ? nfp.format(byCompPie[fc]/pieTot*100)+'%' : '—';
     el('cCompSub').textContent = 'participação no recorte';
     el('cCompLabel').textContent = 'Participação';
   } else {
@@ -1089,7 +1089,7 @@ function refresh(){
   el('ytdBox').innerHTML = `
     <div class="box"><div class="label">Janela selecionada (${rot(sel)})</div><div class="value">${nf.format(acumAtual)}</div><div class="sub">mil m³</div></div>
     <div class="box"><div class="label">Mesma janela 12 meses antes (${rotAnt})</div><div class="value">${baseCompleta?nf.format(acumAnt):'N/D'}</div><div class="sub">${baseCompleta?'mil m³':'fora da base'}</div></div>
-    <div class="box"><div class="label">Variação</div><div class="value ${varAc===null?'':(varAc>=0?'up':'down')}">${varAc===null?'—':(varAc>=0?'+':'')+varAc.toFixed(1)+'%'}</div><div class="sub">mesma janela, 12 meses antes</div></div>`;
+    <div class="box"><div class="label">Variação</div><div class="value ${varAc===null?'':(varAc>=0?'up':'down')}">${varAc===null?'—':(varAc>=0?'+':'')+nfp.format(varAc)+'%'}</div><div class="sub">mesma janela, 12 meses antes</div></div>`;
 
   // pizza (top 12 + outras) — 4 maiores em destaque
   const idx = Array.from(byCompPie).map((v,i)=>[v,i]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]);

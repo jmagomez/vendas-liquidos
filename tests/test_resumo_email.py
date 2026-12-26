@@ -54,8 +54,8 @@ def test_variacao_anual_compara_o_mesmo_mes():
     )
     r = re_.resumo(d)
     assert r["mes_yoy"] == "2025-07"
-    assert r["var_yoy"] == "+10.0"           # contra jul/25, não contra jun/26
-    assert r["var"] == "+120.0"
+    assert r["var_yoy"] == "+10,0"           # contra jul/25, não contra jun/26
+    assert r["var"] == "+120,0"
 
 
 def test_sem_mes_do_ano_anterior_reporta_nd():
@@ -75,7 +75,7 @@ def test_penetracao_do_etanol_no_ciclo_otto():
     d = arquivo(["2026-07"], {0: [("VIBRA", "Etanol Hidratado", 30.0),
                                   ("VIBRA", "Gasolina C", 70.0),
                                   ("VIBRA", "Diesel B", 900.0)]})
-    assert "30.0%" in re_.resumo(d)["otto_li"]
+    assert "30,0%" in re_.resumo(d)["otto_li"]
 
 
 def test_hhi_de_monopolio_e_10000():
@@ -91,6 +91,15 @@ def test_hhi_de_quatro_iguais_e_2500():
 def test_numeros_saem_no_padrao_brasileiro():
     assert re_._br(1234567.0) == "1.234.567"
     assert re_._br(1234.5, 1) == "1.234,5"
+
+
+def test_percentuais_do_email_usam_virgula():
+    """O e-mail trazia volume em pt-BR ("1.200") ao lado de "+2.3%"."""
+    d = arquivo(["2025-07", "2026-06", "2026-07"],
+                {i: [("VIBRA", "Etanol Hidratado", 1.0 + i), ("RAIZEN", "Gasolina C", 2.0)] for i in range(3)})
+    r = re_.resumo(d)
+    for chave in ("var", "var_yoy", "top_share", "mix_li", "otto_li"):
+        assert "," in r[chave] and "." not in r[chave], (chave, r[chave])
 
 
 def test_arquivo_so_com_mes_parcial_derruba():
