@@ -117,8 +117,8 @@ def test_ponta_incompleta_e_marcada_e_nao_contamina(rodar):
     assert vol[-1] < vol[-2] * 0.05
     # E a manchete do e-mail não é o mês magro.
     r = resumo_email.resumo(d)
-    assert r["mes"] == d["months"][-2]
-    assert magro in r["aviso_parcial"]
+    assert r["mes"] == resumo_email._mes_br(d["months"][-2])
+    assert resumo_email._mes_br(magro) in r["aviso_parcial"]
 
 
 def test_segunda_rodada_com_o_mes_ja_consolidado(rodar):
@@ -127,7 +127,7 @@ def test_segunda_rodada_com_o_mes_ja_consolidado(rodar):
     d = rodar(csv_da_anp(meses_cheios=19))          # mesmo mês, agora cheio
     assert d["parciais"] == []
     assert d["ultimo_completo"] == magro
-    assert resumo_email.resumo(d)["mes"] == magro
+    assert resumo_email.resumo(d)["mes"] == resumo_email._mes_br(magro)
 
 
 def test_arquivo_truncado_nao_sobrescreve(rodar):
