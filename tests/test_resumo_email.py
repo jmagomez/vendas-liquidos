@@ -39,10 +39,11 @@ def test_manchete_usa_o_ultimo_mes_fechado():
         parciais=["2026-08"],
     )
     r = re_.resumo(d)
-    assert r["mes"] == "2026-07"
+    assert r["mes"] == "07/2026"
+    assert r["periodo"] == "07/2025 a 07/2026"
     assert r["vol"] == "1.200"
     assert r["top_comp"] == "VIBRA"          # e não SMALL
-    assert "2026-08" in r["aviso_parcial"]
+    assert "08/2026" in r["aviso_parcial"]
 
 
 def test_variacao_anual_compara_o_mesmo_mes():
@@ -53,7 +54,7 @@ def test_variacao_anual_compara_o_mesmo_mes():
          2: [("VIBRA", "Diesel B", 1100.0)]},
     )
     r = re_.resumo(d)
-    assert r["mes_yoy"] == "2025-07"
+    assert r["mes_yoy"] == "07/2025"
     assert r["var_yoy"] == "+10,0"           # contra jul/25, não contra jun/26
     assert r["var"] == "+120,0"
 
