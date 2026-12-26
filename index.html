@@ -310,6 +310,8 @@ const I_MES = CAMPOS.indexOf('mes'), I_COMP = CAMPOS.indexOf('comp'),
       I_QTD = CAMPOS.indexOf('qtd'), I_PROD = CAMPOS.indexOf('prod');
 const TEM_PROD = I_PROD !== -1 && Array.isArray(D.prods) && D.prods.length > 0;
 const NM = D.months.length;
+// Chave "2026-11" para conta, CSV e nome de arquivo; "11/2026" para o que se lê.
+const MES = D.months.map(m => m.slice(5,7) + '/' + m.slice(0,4));
 const el = id => document.getElementById(id);
 const nf = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:0});
 const nf1 = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:1});
@@ -391,20 +393,20 @@ const IDX_ULTIMO_COMPLETO = (() => {
 })();
 
 if (N_PARCIAIS) {
-  const lista = D.months.filter((_,i)=>EH_PARCIAL[i]);
+  const lista = MES.filter((_,i)=>EH_PARCIAL[i]);
   el('avisoParcial').innerHTML =
     `<b>${lista.join(', ')} ainda não ${lista.length>1?'foram consolidados':'foi consolidado'} pela ANP.</b> `
     + `O arquivo já traz ${lista.length>1?'esses meses':'esse mês'}, mas com uma fração dos agentes declarantes — `
     + `as grandes distribuidoras ainda estão dentro do prazo de envio. `
     + `${lista.length>1?'Eles aparecem':'Ele aparece'} em âmbar no gráfico mensal e ${lista.length>1?'estão':'está'} fora de `
     + `todas as médias, acumulados, comparações e do ranking. Último mês fechado: `
-    + `<b>${IDX_ULTIMO_COMPLETO >= 0 ? D.months[IDX_ULTIMO_COMPLETO] : '—'}</b>.`;
+    + `<b>${IDX_ULTIMO_COMPLETO >= 0 ? MES[IDX_ULTIMO_COMPLETO] : '—'}</b>.`;
   el('avisoParcial').style.display = 'block';
 }
 
 el('periodTxt').innerHTML =
-  `${D.months[0]} a <b>${IDX_ULTIMO_COMPLETO >= 0 ? D.months[IDX_ULTIMO_COMPLETO] : D.months[NM-1]}</b> consolidado`
-  + (D.updated ? ` · coletado em ${D.updated}` : '') + `<br>fonte: ANP · volumes em mil m³`;
+  `${MES[0]} a <b>${IDX_ULTIMO_COMPLETO >= 0 ? MES[IDX_ULTIMO_COMPLETO] : MES[NM-1]}</b> consolidado`
+  + (D.updated ? ` · coletado em ${D.updated.split('-').reverse().join('/')}` : '') + `<br>fonte: ANP · volumes em mil m³`;
 // Proveniencia: de que arquivo da ANP saiu este data.js. Quando um numero do
 // painel for contestado, e esta a primeira pergunta -- e sem o registro nao ha
 // como reproduzir nem auditar a rodada. Arquivos gerados antes desta marca nao
@@ -415,7 +417,7 @@ const proveniencia = F ? '<br>Origem: <code>Liquidos_Vendas_Atual.csv</code> · 
   + (F.bytes ? ` · ${nf.format(F.bytes/1e6)} MB` : '')
   + (F.linhas ? ` · ${nf.format(F.linhas)} linhas lidas` : '')
   + (F.descartadas ? ` · ${nf.format(F.descartadas)} descartadas` : '')
-  + (F.baixado_em ? ` · baixado em ${F.baixado_em}` : '') : '';
+  + (F.baixado_em ? ` · baixado em ${F.baixado_em.replace(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2}).*/, '$3/$2/$1 às $4 (UTC)')}` : '') : '';
 el('footerTxt').innerHTML =
   'Vendas de combustíveis líquidos por agente regulado — dados abertos da ANP · volumes em mil m³, '
   + 'agregados por mês, companhia, UF de destino, mercado destinatário e produto.<br>'
@@ -473,7 +475,7 @@ const fProd = () => TEM_PROD ? +el('fProd').value : -1;
 // porque o intervalo cheio (primeiro ao ultimo) ja e o padrao.
 const MESES_PT = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function fillMeses(id, sel){
-  el(id).innerHTML = D.months.map((m,i)=>
+  el(id).innerHTML = MES.map((m,i)=>
     `<option value="${i}">${m}${EH_PARCIAL[i] ? ' (não consolidado)' : ''}</option>`).join('');
   el(id).value = sel;
 }
@@ -621,7 +623,7 @@ const TOP_DESTAQUE = 4;
 
 const monthChart = new Chart(el('monthChart'), {
   type:'bar',
-  data:{ labels:D.months, datasets:[
+  data:{ labels:MES, datasets:[
     { label:'Volume (mil m³)', data:[], backgroundColor:'rgba(88,166,255,.55)', borderRadius:2, order:2 },
     // Mes em formacao: mesma escala, cor de alerta, rotulo proprio. Antes o
     // eixo Y comecava em 7.000 e uma barra de 71 mil m3 simplesmente sumia --
@@ -642,7 +644,7 @@ const monthChart = new Chart(el('monthChart'), {
 
 const yoyChart = new Chart(el('yoyChart'), {
   type:'line',
-  data:{ labels:D.months, datasets:[{ label:'Variação a/a (%)', data:[], borderColor:'#58a6ff',
+  data:{ labels:MES, datasets:[{ label:'Variação a/a (%)', data:[], borderColor:'#58a6ff',
     backgroundColor:'rgba(88,166,255,.12)', borderWidth:2, pointRadius:0, tension:.25, fill:true, spanGaps:false }] },
   options:{ responsive:true, maintainAspectRatio:false,
     plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`${nf1.format(c.raw)}% a/a`}} },
@@ -651,7 +653,7 @@ const yoyChart = new Chart(el('yoyChart'), {
 
 const hhiChart = new Chart(el('hhiChart'), {
   type:'line',
-  data:{ labels:D.months, datasets:[{ label:'HHI', data:[], borderColor:'#d29922',
+  data:{ labels:MES, datasets:[{ label:'HHI', data:[], borderColor:'#d29922',
     backgroundColor:'rgba(210,153,34,.12)', borderWidth:2, pointRadius:0, tension:.25, fill:true, spanGaps:false }] },
   options:{ responsive:true, maintainAspectRatio:false,
     plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`HHI ${nf.format(c.raw)}`}} },
@@ -660,7 +662,7 @@ const hhiChart = new Chart(el('hhiChart'), {
 
 const cobChart = new Chart(el('cobChart'), {
   type:'bar',
-  data:{ labels:D.months, datasets:[
+  data:{ labels:MES, datasets:[
     { label:'Agentes declarantes', data:[], backgroundColor:'rgba(88,166,255,.5)', borderRadius:1 },
     { label:'Mês não consolidado', data:[], backgroundColor:'rgba(210,153,34,.85)',
       borderColor:'#d29922', borderWidth:1, borderRadius:1 },
@@ -675,7 +677,7 @@ const cobChart = new Chart(el('cobChart'), {
 
 const ottoChart = new Chart(el('ottoChart'), {
   type:'line',
-  data:{ labels:D.months, datasets:[{ label:'Etanol / ciclo Otto', data:[], borderColor:'#3fb950',
+  data:{ labels:MES, datasets:[{ label:'Etanol / ciclo Otto', data:[], borderColor:'#3fb950',
     backgroundColor:'rgba(63,185,80,.12)', borderWidth:2, pointRadius:0, tension:.25, fill:true, spanGaps:false }] },
   options:{ responsive:true, maintainAspectRatio:false,
     plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>`${nf1.format(c.raw)}% do ciclo Otto`}} },
@@ -732,7 +734,7 @@ const pieChart = new Chart(el('pieChart'), {
 const MIX_CORES = ['#58a6ff','#3fb950','#d29922','#f85149','#bc8cff'];
 const mixChart = new Chart(el('mixChart'), {
   type:'line',
-  data:{ labels:D.months, datasets:[] },
+  data:{ labels:MES, datasets:[] },
   options:{ responsive:true, maintainAspectRatio:false,
     interaction:{mode:'index', intersect:false},
     plugins:{
@@ -775,7 +777,7 @@ function refreshMix(){
     const ignora = mixModo === 'prod' ? 'não respeita o filtro de combustível'
                                       : 'não respeita o filtro de tipo de consumidor';
     el('mixNote').textContent = `Participação de cada ${dim} no volume do recorte (${ignora}) · `
-      + `${D.months[ini]} → ${D.months[fim]} · ` + nota.join(' · ');
+      + `${MES[ini]} → ${MES[fim]} · ` + nota.join(' · ');
   } else {
     el('mixNote').textContent = 'Sem dados no recorte selecionado.';
   }
@@ -847,10 +849,10 @@ function refreshRank(agg){
   const janela = [];
   for (let i=0;i<NM;i++) if (ativos[i]) janela.push(i);
   el('rankNote').innerHTML = janela.length
-    ? `Janela: <b>${D.months[janela[0]]} a ${D.months[janela[janela.length-1]]}</b>`
+    ? `Janela: <b>${MES[janela[0]]} a ${MES[janela[janela.length-1]]}</b>`
       + (temAntes ? ' · comparada com a mesma janela 12 meses antes'
                   : ' · sem base comparável 12 meses antes (escolha um período que comece a partir de '
-                    + D.months[12] + ') — as colunas de comparação ficam vazias')
+                    + MES[12] + ') — as colunas de comparação ficam vazias')
       + ` · ${linhas.length} companhias com venda · não respeita o filtro de companhia`
     : 'Sem meses consolidados no recorte selecionado.';
 }
@@ -890,9 +892,9 @@ function refreshEstrutura(agg){
   const ordenado = Array.from(byCompPie).sort((a,b)=>b-a);
   const cr4 = totPie>0 ? ordenado.slice(0,4).reduce((a,b)=>a+b,0)/totPie*100 : null;
   const partes = [];
-  if (ult) partes.push(`HHI em ${D.months[ult[1]]}: <b>${nf.format(ult[0])}</b>`);
+  if (ult) partes.push(`HHI em ${MES[ult[1]]}: <b>${nf.format(ult[0])}</b>`);
   if (cr4 !== null) partes.push(`CR4 no recorte: <b>${nf1.format(cr4)}%</b>`);
-  if (ultOtto) partes.push(`etanol no ciclo Otto em ${D.months[ultOtto[1]]}: <b>${nf1.format(ultOtto[0])}%</b>`);
+  if (ultOtto) partes.push(`etanol no ciclo Otto em ${MES[ultOtto[1]]}: <b>${nf1.format(ultOtto[0])}%</b>`);
   partes.push(porGrupo() ? 'unidade: <b>grupo econômico</b>' : 'unidade: <b>agente regulado (CNPJ)</b>');
   el('estruturaNote').innerHTML = partes.join(' · ');
 }
@@ -918,11 +920,11 @@ function refreshCobertura(agg){
     : cobertura[ult];
   const suspeitos = fechados.filter(i => mediana > 0 && cobertura[i] < 0.75*mediana);
   const partes = [
-    `Último mês fechado (${D.months[ult]}): <b>${nf.format(cobertura[ult])}</b> agentes`,
+    `Último mês fechado (${MES[ult]}): <b>${nf.format(cobertura[ult])}</b> agentes`,
     `mediana dos 12 anteriores: <b>${nf.format(mediana)}</b>`,
   ];
   if (suspeitos.length){
-    const lista = suspeitos.slice(-6).map(i=>`${D.months[i]} (${cobertura[i]})`).join(', ');
+    const lista = suspeitos.slice(-6).map(i=>`${MES[i]} (${cobertura[i]})`).join(', ');
     partes.push(`<span style="color:var(--gold)">meses fechados com cobertura atípica: ${lista}</span>`);
   }
   el('coberturaNote').innerHTML = partes.join(' · ');
@@ -997,7 +999,7 @@ function refresh(){
   el('cAvg').textContent = nf.format(total / (mesesComVenda || 1));
   let bi = -1;
   for (let i=0;i<NM;i++) if (ativos[i] && (bi === -1 || byMonth[i] > byMonth[bi])) bi = i;
-  el('cBest').textContent = total>0 && bi>=0 ? D.months[bi] : '—';
+  el('cBest').textContent = total>0 && bi>=0 ? MES[bi] : '—';
   el('cBestSub').textContent = total>0 && bi>=0 ? nf.format(byMonth[bi])+' mil m³' : '';
   if (fc!==-1){
     const pieTot = byCompPie.reduce((a,b)=>a+b,0);
@@ -1036,13 +1038,13 @@ function refresh(){
   const mcSel = +el('fMes').value;
   const inverteu = (+el('fIni').value) > (+el('fFim').value);
   const nAtivos = ativos.reduce((x,y)=>x+y,0);
-  const rec = [`${D.months[fa]} a ${D.months[fb]}`];
+  const rec = [`${MES[fa]} a ${MES[fb]}`];
   if (mcSel !== -1) rec.push('somente ' + MESES_PT[mcSel-1]);
   // Se o intervalo escolhido engloba um mes nao consolidado, o rotulo diz que
   // ele esta ali mas fora da conta -- senao o leitor soma de cabeca um mes que
   // o painel nao somou.
   const parciaisNoRecorte = [];
-  for (let i=fa;i<=fb;i++) if (EH_PARCIAL[i]) parciaisNoRecorte.push(D.months[i]);
+  for (let i=fa;i<=fb;i++) if (EH_PARCIAL[i]) parciaisNoRecorte.push(MES[i]);
   if (parciaisNoRecorte.length) rec.push(parciaisNoRecorte.join(', ') + ' fora das contas (não consolidado)');
   el('chartNote').textContent = 'Período: ' + rec.join(' · ') +
     (parts.length ? ' · Filtro: ' + parts.join(' · ') : ' · todas as companhias, estados e tipos de consumidor');
@@ -1084,8 +1086,8 @@ function refresh(){
     acumAnt += byMonthAll[j];
   }
   const varAc = (baseCompleta && acumAnt > 0) ? (acumAtual/acumAnt - 1) * 100 : null;
-  const rot = s => s.length ? `${D.months[s[0]]} a ${D.months[s[s.length-1]]}` : '—';
-  const rotAnt = baseCompleta && sel.length ? `${D.months[sel[0]-12]} a ${D.months[sel[sel.length-1]-12]}` : '—';
+  const rot = s => s.length ? `${MES[s[0]]} a ${MES[s[s.length-1]]}` : '—';
+  const rotAnt = baseCompleta && sel.length ? `${MES[sel[0]-12]} a ${MES[sel[sel.length-1]-12]}` : '—';
   el('ytdBox').innerHTML = `
     <div class="box"><div class="label">Janela selecionada (${rot(sel)})</div><div class="value">${nf.format(acumAtual)}</div><div class="sub">mil m³</div></div>
     <div class="box"><div class="label">Mesma janela 12 meses antes (${rotAnt})</div><div class="value">${baseCompleta?nf.format(acumAnt):'N/D'}</div><div class="sub">${baseCompleta?'mil m³':'fora da base'}</div></div>

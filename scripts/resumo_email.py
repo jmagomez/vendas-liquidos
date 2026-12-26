@@ -32,6 +32,11 @@ def _sinal(valor: float) -> str:
     return f"{valor:+.1f}".replace(".", ",")
 
 
+def _mes_br(mes: str) -> str:
+    """Chave do data.js ("2026-11") na forma que o leitor usa ("11/2026")."""
+    return f"{mes[5:7]}/{mes[:4]}"
+
+
 def resumo(d: dict) -> dict:
     meses = d["months"]
     parciais = set(data_js.parciais(d))
@@ -83,21 +88,21 @@ def resumo(d: dict) -> dict:
     if parciais:
         aviso = (
             "<p style='background:#fff8e1;border-left:3px solid #d29922;padding:8px 12px;margin:12px 0'>"
-            f"<b>{', '.join(sorted(parciais))}</b> já aparece no arquivo da ANP mas ainda não está "
+            f"<b>{', '.join(_mes_br(m) for m in sorted(parciais))}</b> já aparece no arquivo da ANP mas ainda não está "
             "consolidado (poucos agentes declararam). Está marcado no dashboard e fora de todas as "
             "médias, acumulados e comparações — inclusive deste e-mail.</p>"
         )
 
     return {
-        "mes": meses[ult],
+        "mes": _mes_br(meses[ult]),
         "vol": _br(vol),
         "var": _sinal(var_mes) if var_mes is not None else "n/d",
         "var_yoy": _sinal(var_yoy) if var_yoy is not None else "n/d",
-        "mes_yoy": alvo_yoy if i_yoy is not None else "n/d",
+        "mes_yoy": _mes_br(alvo_yoy) if i_yoy is not None else "n/d",
         "top_comp": d["comps"][top] if top is not None else "n/d",
         "top_share": _br(share, 1),
         "hhi": _br(hhi),
-        "periodo": f"{meses[0]} a {meses[ult]}",
+        "periodo": f"{_mes_br(meses[0])} a {_mes_br(meses[ult])}",
         "mix_li": f"<li>Mix do mês: <b>{mix}</b></li>" if mix else "",
         "otto_li": (f"<li>Etanol hidratado no ciclo Otto: <b>{_br(penetracao, 1)}%</b> do volume "
                     "(etanol ÷ etanol + gasolina C)</li>") if penetracao is not None else "",
