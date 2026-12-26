@@ -27,6 +27,11 @@ def _br(valor: float, casas: int = 0) -> str:
     return txt.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
 
 
+def _sinal(valor: float) -> str:
+    """Variação com sinal e vírgula decimal: +2,3."""
+    return f"{valor:+.1f}".replace(".", ",")
+
+
 def resumo(d: dict) -> dict:
     meses = d["months"]
     parciais = set(data_js.parciais(d))
@@ -64,7 +69,7 @@ def resumo(d: dict) -> dict:
     hhi = sum((v / vol * 100) ** 2 for v in por_comp.values()) if vol else 0.0
 
     mix = " · ".join(
-        f"{d['prods'][p]} {v / vol * 100:.1f}%"
+        f"{d['prods'][p]} {_br(v / vol * 100, 1)}%"
         for p, v in sorted(por_prod.items(), key=lambda x: -x[1])
     ) if vol else ""
 
@@ -86,15 +91,15 @@ def resumo(d: dict) -> dict:
     return {
         "mes": meses[ult],
         "vol": _br(vol),
-        "var": f"{var_mes:+.1f}" if var_mes is not None else "n/d",
-        "var_yoy": f"{var_yoy:+.1f}" if var_yoy is not None else "n/d",
+        "var": _sinal(var_mes) if var_mes is not None else "n/d",
+        "var_yoy": _sinal(var_yoy) if var_yoy is not None else "n/d",
         "mes_yoy": alvo_yoy if i_yoy is not None else "n/d",
         "top_comp": d["comps"][top] if top is not None else "n/d",
-        "top_share": f"{share:.1f}",
+        "top_share": _br(share, 1),
         "hhi": _br(hhi),
         "periodo": f"{meses[0]} a {meses[ult]}",
         "mix_li": f"<li>Mix do mês: <b>{mix}</b></li>" if mix else "",
-        "otto_li": (f"<li>Etanol hidratado no ciclo Otto: <b>{penetracao:.1f}%</b> do volume "
+        "otto_li": (f"<li>Etanol hidratado no ciclo Otto: <b>{_br(penetracao, 1)}%</b> do volume "
                     "(etanol ÷ etanol + gasolina C)</li>") if penetracao is not None else "",
         "aviso_parcial": aviso,
     }
