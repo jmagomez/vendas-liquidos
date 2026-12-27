@@ -97,7 +97,7 @@ def codificar(data: dict) -> bytes:
     buf.write(struct.pack("<I", n))
     buf.write(struct.pack("<B", p))
     buf.write(bytes(tipos))
-    for tipo, col in zip(tipos, colunas):
+    for tipo, col in zip(tipos, colunas, strict=True):
         a = array.array(_FORMATO[tipo], col)
         if sys_byteorder_big():
             a.byteswap()
