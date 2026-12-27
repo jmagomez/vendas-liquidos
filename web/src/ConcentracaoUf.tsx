@@ -99,7 +99,7 @@ export default function ConcentracaoUf({ dados, meses, rotuloJanela }:
               </Bar>
             </BarChart>
           </ResponsiveContainer>
-          <div className="rolagem">
+          <div className="rolagem" role="region" tabIndex={0} aria-label="Tabela de concentração por UF">
             <table className="rank">
               <thead>
                 <tr><th>UF de destino</th><th>HHI</th><th>CR4</th>
