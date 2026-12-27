@@ -1,3 +1,4 @@
 # Ferramentas de desenvolvimento (lint, format, testes)
-ruff>=0.17.8
+# Teto no ruff: o lint bloqueia a CI, e serie nova traz regra nova.
+ruff>=0.17.8,<0.18
 pytest>=9.2.0

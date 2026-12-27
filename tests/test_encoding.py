@@ -108,7 +108,7 @@ def test_encoding_vai_para_a_proveniencia():
 # outro lado, PRODUZ bytes UTF-8 validos e e recuperado corretamente pelo
 # decodificador; esse caso esta coberto por test_utf8_e_o_caso_do_run_17.
 def test_mojibake_no_cabecalho_derruba():
-    cab_ruim = CAB.replace("Mês", "Mês".encode("utf-8").decode("latin-1"))
+    cab_ruim = CAB.replace("Mês", "Mês".encode().decode("latin-1"))
     with pytest.raises(RuntimeError, match="mojibake"):
         ud.agregar(csv_bytes(linha(), enc="utf-8", cabecalho=cab_ruim))
 

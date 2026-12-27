@@ -3,8 +3,8 @@ líquidos da ANP (Liquidos_Vendas_Atual.csv), agrega por mês, companhia,
 UF de destino, mercado destinatário e produto, e grava data.js compacto."""
 import csv
 import hashlib
-import os
 import io
+import os
 import random
 import statistics
 import time
@@ -15,10 +15,10 @@ from pathlib import Path
 
 import agentes as mod_agentes
 import cobertura as mod_cobertura
+import coleta as mod_coleta
 import data_js
 import leitura
 import membros as mod_membros
-import coleta as mod_coleta
 import requests
 
 
