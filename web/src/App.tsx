@@ -359,7 +359,7 @@ export default function App() {
             {ranking.length ? ` · líder ${ranking[0]!.nome} com ${fmtPct.format(ranking[0]!.v / totUlt * 100)}%` : ""}
           </span>
         </div>
-        <div className="rolagem">
+        <div className="rolagem" role="region" tabIndex={0} aria-label="Tabela dos maiores agentes regulados">
         <table className="rank">
           <thead><tr><th>Agente regulado</th><th>Volume (mil m³)</th><th>Participação</th></tr></thead>
           <tbody>

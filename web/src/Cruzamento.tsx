@@ -104,7 +104,7 @@ export default function Cruzamento({ dados, meses, rotuloJanela }:
 
       {tabela && visiveis.length > 0 && (
         <>
-          <div className="rolagem">
+          <div className="rolagem" role="region" tabIndex={0} aria-label="Tabela do cruzamento">
             <table className="rank">
               <thead>
                 <tr>
