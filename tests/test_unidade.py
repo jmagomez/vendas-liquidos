@@ -18,7 +18,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
 import update_dashboard as ud  # noqa: E402
 
-
 # --- as quatro formas que o arquivo de fato usa -----------------------------
 
 def test_virgula_decimal_e_mil_m3():

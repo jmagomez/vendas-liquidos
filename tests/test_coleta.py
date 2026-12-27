@@ -6,7 +6,7 @@ sempre a mesma frase: "se a falha veio de uma das travas de integridade".
 """
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -91,7 +91,7 @@ def test_nao_sobra_arquivo_temporario(tmp_path):
 def test_dias_desde_o_ultimo_sucesso():
     """O numero que o painel mostra. 05/11 a 05/12 foram 30 dias de silencio."""
     e = {"ultimo_sucesso": "2026-11-05T12:00:44Z"}
-    assert mod_coleta.dias_desde(e, datetime(2026, 12, 5, 13, 0, tzinfo=timezone.utc)) == 30
+    assert mod_coleta.dias_desde(e, datetime(2026, 12, 5, 13, 0, tzinfo=UTC)) == 30
 
 
 def test_dias_desde_sem_sucesso_nenhum_e_none():

@@ -106,7 +106,7 @@ def meses_entre(inicio: str, fim: str) -> list:
     """Todos os meses de `inicio` a `fim`, inclusive."""
     atual, alvo, saida = _ym(inicio), _ym(fim), []
     while atual <= alvo:
-        saida.append("%04d-%02d" % atual)
+        saida.append("{:04d}-{:02d}".format(*atual))
         atual = _passo(atual)
     return saida
 

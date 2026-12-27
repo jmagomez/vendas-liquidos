@@ -202,7 +202,7 @@ def test_todo_candidato_real_esta_declarado():
 
     mapa = os.path.join(base, "scripts", "aliases_agentes.json")
     declarados = set(agentes.carregar_revisados(mapa))
-    for variante, canonico in agentes.carregar_aliases(mapa).items():
+    for canonico in agentes.carregar_aliases(mapa).values():
         declarados.add(agentes.raiz_comparavel(canonico))
 
     nao_declarados = sorted(set(agentes.detectar_variantes(d["comps"])) - declarados)

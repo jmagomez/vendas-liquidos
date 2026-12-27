@@ -117,7 +117,7 @@ def inspecionar_membro(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> dict:
         "nome": info.filename,
         "bytes_comprimido": info.compress_size,
         "bytes": info.file_size,
-        "modificado": "%04d-%02d-%02d %02d:%02d" % info.date_time[:5],
+        "modificado": "{:04d}-{:02d}-{:02d} {:02d}:{:02d}".format(*info.date_time[:5]),
     }
     if not info.filename.lower().endswith((".csv", ".txt")):
         out["tipo"] = "nao-tabular (ignorado)"
@@ -267,7 +267,7 @@ def volume_por_ano_do_data_js() -> dict:
     if not d:
         return {}
     por_ano = Counter()
-    for mes, volume in zip(d["months"], data_js.volume_por_mes(d)):
+    for mes, volume in zip(d["months"], data_js.volume_por_mes(d), strict=True):
         por_ano[int(mes[:4])] += volume
     return dict(sorted(por_ano.items()))
 
