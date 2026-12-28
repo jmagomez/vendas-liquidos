@@ -1,9 +1,9 @@
 {
   "estado": "ok",
   "nivel": "ok",
-  "ultima_tentativa": "2026-12-23T18:45:12Z",
-  "ultimo_sucesso": "2026-12-23T18:45:12Z",
+  "ultima_tentativa": "2026-12-28T22:16:40Z",
+  "ultimo_sucesso": "2026-12-28T22:16:40Z",
   "falhas_seguidas": 0,
   "ultimo_mes_publicado": "2026-11",
-  "run": "https://github.com/jmagomez/vendas-liquidos/actions/runs/51410153540"
+  "run": "https://github.com/jmagomez/vendas-liquidos/actions/runs/52397170426"
 }
