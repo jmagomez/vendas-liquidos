@@ -103,10 +103,15 @@ jobs:
         if: steps.coleta.outputs.nivel == 'ok'
         run: python scripts/resumo_email.py >> "$GITHUB_OUTPUT"
 
+      # Duas tentativas: o painel já foi publicado, e um 4.x.x do Gmail (erro
+      # transitório) custaria o e-mail do mês. A segunda não tem
+      # continue-on-error: se ela também falhar, o job fica vermelho.
       - name: Envia e-mail com o dashboard
+        id: email
+        continue-on-error: true
         if: success() && steps.mail.outputs.ok == 'true' && steps.coleta.outputs.nivel == 'ok'
         uses: dawidd6/action-send-mail@v25
-        with:
+        with: &email_do_mes
           server_address: smtp.gmail.com
           server_port: 465
           secure: true
@@ -132,6 +137,15 @@ jobs:
             (vendas mensais com média móvel 12m, variação a/a, mix por combustível e por tipo de
             consumidor, ranking de companhias, concentração e exportação em CSV)</p>
             <p style="color:#888;font-size:12px">Rotina automática (dias 5, 20 e 28) via GitHub Actions · dados abertos da ANP</p>
+
+      - name: Espera antes da 2ª tentativa de e-mail
+        if: steps.email.outcome == 'failure'
+        run: sleep 60
+
+      - name: Envia e-mail com o dashboard (2ª tentativa)
+        if: steps.email.outcome == 'failure'
+        uses: dawidd6/action-send-mail@v25
+        with: *email_do_mes
 
       # always() e nao failure(): fonte indisponivel ha pouco tempo DEGRADA e
       # termina o job verde de proposito, mas ainda assim precisa avisar. Quem
