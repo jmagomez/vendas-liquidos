@@ -105,7 +105,7 @@ jobs:
 
       - name: Envia e-mail com o dashboard
         if: success() && steps.mail.outputs.ok == 'true' && steps.coleta.outputs.nivel == 'ok'
-        uses: dawidd6/action-send-mail@v24
+        uses: dawidd6/action-send-mail@v25
         with:
           server_address: smtp.gmail.com
           server_port: 465
@@ -138,7 +138,7 @@ jobs:
       # decide e o nivel registrado em data/coleta.json, nao o status do job.
       - name: Notifica falha por e-mail
         if: always() && steps.mail.outputs.ok == 'true' && steps.coleta.outputs.nivel != 'ok'
-        uses: dawidd6/action-send-mail@v24
+        uses: dawidd6/action-send-mail@v25
         with:
           server_address: smtp.gmail.com
           server_port: 465
