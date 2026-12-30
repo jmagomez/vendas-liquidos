@@ -203,13 +203,13 @@
         <div class="note"><b>Concentração (HHI)</b> — soma dos quadrados das participações, em pontos.
           Calculado sobre o recorte de estado, tipo de consumidor e combustível, ignorando o filtro de
           companhia. Referência antitruste usual: abaixo de 1.500 desconcentrado, 1.500–2.500 moderado.</div>
-        <div class="chart-box h-sm"><canvas id="hhiChart"></canvas></div>
+        <div class="chart-box h-sm"><canvas id="hhiChart" data-titulo="Concentração (HHI)"></canvas></div>
       </div>
       <div>
         <div class="note"><b>Etanol hidratado no ciclo Otto</b> — etanol ÷ (etanol + gasolina C), em volume.
           Mede a substituição na bomba; responde à paridade de preço na bomba e à safra de cana.
           Ignora o filtro de combustível.</div>
-        <div class="chart-box h-sm"><canvas id="ottoChart"></canvas></div>
+        <div class="chart-box h-sm"><canvas id="ottoChart" data-titulo="Etanol hidratado no ciclo Otto"></canvas></div>
       </div>
     </div>
   </div>
@@ -320,6 +320,40 @@ const nf1 = new Intl.NumberFormat('pt-BR', {maximumFractionDigits:1});
 const nfp = new Intl.NumberFormat('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1});
 const MOBILE = window.matchMedia('(max-width:640px)').matches;
 if (MOBILE) Chart.defaults.font.size = 10;
+
+// O canvas é invisível para leitor de tela. Cada gráfico ganha nome (o título que o
+// antecede) e o último valor de cada série, refeitos sempre que os dados mudam.
+function descreveGrafico(chart){
+  const alvo = chart.canvas;
+  const antes = [...document.querySelectorAll('h1,h2,h3')]
+    .filter(h => h.compareDocumentPosition(alvo) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+  const h = antes ? antes.cloneNode(true) : null;
+  if (h) h.querySelectorAll('button,.tip,[aria-hidden=true]').forEach(e => e.remove());
+  const titulo = alvo.dataset.titulo || (h ? h.textContent.replace(/ⓘ/g, '').replace(/\s+/g, ' ').trim().replace(/\.$/, '') : 'Gráfico');
+  const n = v => v.toLocaleString('pt-BR', {maximumFractionDigits: 2});
+  const data = t => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(t)); return m ? [m[3], m[2], m[1]].filter(Boolean).join('/') : String(t); };
+  const valor = p => typeof p === 'number' ? p : (p && !Array.isArray(p) && typeof p.y === 'number' ? p.y : null);
+  const rotulos = chart.data.labels || [];
+  const partes = [];
+  const pizza = ['pie', 'doughnut'].includes(chart.config.type);
+  if (pizza){
+    const s = (chart.data.datasets[0] || {}).data || [];
+    s.forEach((v, i) => { if (typeof v === 'number' && i < 6) partes.push(rotulos[i] + ': ' + n(v)); });
+  } else {
+    chart.data.datasets.forEach((s, k) => {
+      if (partes.length === 6 || !s.label || !chart.isDatasetVisible(k)) return;
+      for (let i = (s.data || []).length - 1; i >= 0; i--){
+        const v = valor(s.data[i]);
+        if (v === null || !isFinite(v)) continue;
+        partes.push(s.label + ' em ' + data(s.data[i].x ?? rotulos[i]) + ': ' + n(v));
+        break;
+      }
+    });
+  }
+  alvo.setAttribute('role', 'img');
+  alvo.setAttribute('aria-label', 'Gráfico: ' + titulo + (partes.length ? (pizza ? '. Maiores fatias: ' : '. Último valor: ') + partes.join('; ') : ''));
+}
+Chart.register({ id: 'descricao', afterUpdate(chart){ try { descreveGrafico(chart); } catch (e) { /* nunca derruba o gráfico */ } } });
 
 // O CSS troca o tema no @media print, mas o Chart.js pinta eixos, legendas e os
 // rotulos dentro das fatias em canvas -- CSS nao alcanca. Sem repintar, o painel
