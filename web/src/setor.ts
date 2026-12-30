@@ -15,7 +15,7 @@
  * nenhum momento uma substitui a outra -- as duas estao na tela.
  *
  * E a penetracao do etanol no ciclo Otto nao e a do hidratado: o anidro
- * misturado na gasolina C tambem e etanol. Com E30, quase um terco do volume
+ * misturado na gasolina C tambem e etanol. Com E32, quase um terco do volume
  * vendido como "gasolina" e etanol. Somar os dois e o numero que o setor usa.
  *
  * O QUE ESTE MODULO NAO FAZ: nao estima teor de anidro que nao esteja na tabela

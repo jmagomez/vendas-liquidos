@@ -86,7 +86,9 @@ export function hhi(linha: number[]): number | null {
 }
 
 export const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-export const fmt1 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+export const fmt1 = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1, maximumFractionDigits: 1,
+});
 export const fmtPct = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 1, maximumFractionDigits: 1,
 });
@@ -102,6 +104,14 @@ export function mesCurto(ym: string): string {
 /** Como mesCurto, para texto corrido: sem mes, o travessao de "sem valor". */
 export function mesTexto(ym: string | null | undefined): string {
   return ym ? mesCurto(ym) : "—";
+}
+
+/** "2026-12-28" ou "2026-12-28T22:16:40Z" -> "28/12/2026". Texto que nao e data
+ * volta como veio. */
+export function dataTexto(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 }
 
 /**

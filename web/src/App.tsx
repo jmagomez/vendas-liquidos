@@ -8,7 +8,7 @@ import {
   type Coleta, type Dados, type Dimensao,
 } from "./dados";
 import {
-  fmt, fmt1, fmtPct, formatador, hhi, mediaMovel12, mesCurto, mesTexto, porMesECategoria,
+  dataTexto, fmt, fmt1, fmtPct, formatador, hhi, mediaMovel12, mesCurto, mesTexto, porMesECategoria,
   serieDaCategoria, totalPorMes, variacaoAnual,
 } from "./financeiro";
 import { cr, otto } from "./setor";
@@ -161,7 +161,7 @@ export default function App() {
       <header>
         <h1><span className="h1a">Combustíveis Líquidos</span> — Vendas por distribuidora</h1>
         <span className="periodo">
-          {mesTexto(meta.months[0])} a <b>{mesTexto(meta.ultimo_completo)}</b> consolidado · coletado em {meta.updated}<br />
+          {mesTexto(meta.months[0])} a <b>{mesTexto(meta.ultimo_completo)}</b> consolidado · <span className="junto">coletado em {dataTexto(meta.updated)}</span><br />
           fonte: ANP · volumes em mil m³
         </span>
       </header>
@@ -170,17 +170,18 @@ export default function App() {
 
       {produtosTardios.length > 0 && (
         <div className={foraDaJanela.length > 0 ? "aviso erro" : "aviso"}>
-          <b>Série comparável a partir de {inicioComp}.</b>{" "}
+          <b>Série comparável a partir de {mesTexto(inicioComp)}.</b>{" "}
           {produtosTardios.map((p) => (
             <span key={p.prod}>
-              A fonte da ANP só traz <b>{p.prod}</b> a partir de {p.inicio} — nos
+              A fonte da ANP só traz <b>{p.prod}</b> a partir de {mesTexto(p.inicio)} — nos
               12 meses anteriores são {fmt.format(p.antes_12m ?? 0)} mil m³ contra{" "}
               {fmt.format(p.depois_12m ?? 0)} nos 12 seguintes.{" "}
             </span>
           ))}
           {foraDaJanela.length > 0
-            ? <>A janela selecionada inclui {foraDaJanela.length} mês(es) anteriores
-                a isso, marcados em vermelho no gráfico: ali o total, o mix e o HHI
+            ? <>A janela selecionada inclui {foraDaJanela.length}{" "}
+                {foraDaJanela.length === 1 ? "mês anterior" : "meses anteriores"} a
+                isso, em vermelho no gráfico: ali o total, o mix e o HHI
                 descrevem um mercado sem metade do seu volume, e a variação a/a de
                 cada mês da virada compara contra uma base que não existia.</>
             : <>Esses meses ficam fora da janela inicial de propósito; dá para
@@ -190,15 +191,15 @@ export default function App() {
 
       {meta.parciais.length > 0 && (
         <div className="aviso ouro">
-          <b>Mês não consolidado:</b> {meta.parciais.join(", ")}. A ANP lista o mês
+          <b>Mês não consolidado:</b> {meta.parciais.map(mesTexto).join(", ")}. A ANP lista o mês
           corrente assim que o primeiro agente declara. Esses meses aparecem no gráfico
           mas ficam fora de média, acumulado, média móvel, variação a/a e HHI.
         </div>
       )}
       {(meta.herdados?.length ?? 0) > 0 && (
         <div className="aviso ouro">
-          <b>{meta.herdados!.length} meses herdados</b> ({meta.herdados![0]} a{" "}
-          {meta.herdados![meta.herdados!.length - 1]}): a ANP não os publica em nenhum
+          <b>{meta.herdados!.length} meses herdados</b> ({mesTexto(meta.herdados![0])} a{" "}
+          {mesTexto(meta.herdados![meta.herdados!.length - 1])}): a ANP não os publica em nenhum
           arquivo de vendas do zip atual; vieram do artefato anterior e estão marcados
           na proveniência. Isso significa que <b>não são mais reproduzíveis a partir
           da fonte de hoje</b> — se a cadeia de artefatos se romper, esses meses se
@@ -294,7 +295,7 @@ export default function App() {
 
       {serieOtto.length > 0 && (
         <Painel titulo="Ciclo Otto: penetração do etanol em base energética (%)"
-                nota="Um litro de hidratado não substitui um litro de gasolina C: rende cerca de 73% da energia. A linha de volume está no gráfico junto com as de energia justamente para mostrar o tamanho do erro de ler o mix por litro. 'Etanol total' soma o hidratado com o anidro misturado na gasolina C — com E30, quase um terço do que se vende como gasolina é etanol.">
+                nota="Um litro de hidratado não substitui um litro de gasolina C: rende cerca de 73% da energia. A linha de volume está no gráfico junto com as de energia justamente para mostrar o tamanho do erro de ler o mix por litro. 'Etanol total' soma o hidratado com o anidro misturado na gasolina C — com E32, quase um terço do que se vende como gasolina é etanol.">
           {ottoUlt && (
             <div className="cartoes" style={{ marginBottom: 14 }}>
               <Cartao rot={`Etanol no ciclo Otto — ${mesTexto(meta.ultimo_completo)}`}
@@ -333,9 +334,9 @@ export default function App() {
             vigência (E20 out/2011, E25 mai/2013, E27 mar/2015, E30 ago/2025,
             E32 ago/2026), ponderada por dia dentro do mês.
             {semTeor > 0 && <> Antes de out/2011 a mistura oscilou entre 20% e 25%
-              com datas que não consegui confirmar em fonte primária: {semTeor}{" "}
-              mês(es) do recorte ficam sem valor em vez de receber um teor
-              chutado.</>}{" "}
+              com datas sem confirmação em fonte primária: {semTeor}{" "}
+              {semTeor === 1 ? "mês do recorte fica" : "meses do recorte ficam"} sem
+              valor, em vez de receber um teor estimado.</>}{" "}
             A ANP publica "Gasolina C" sem separar comum de premium (que ficou em
             25%), o que empurra o teor efetivo para baixo em décimos de ponto.
           </div>
@@ -425,7 +426,7 @@ export default function App() {
       <footer>
         {fmt.format(meta.n_linhas)} combinações · {meta.months.length} meses ·{" "}
         {meta.comps.length} agentes · fonte sha256:{meta.fonte.sha256}
-        {inicioComp && <> · série comparável desde {inicioComp}</>}
+        {inicioComp && <> · série comparável desde {mesTexto(inicioComp)}</>}
         <br />
         Esta tela abre com 229 KB de cubos marginais; o cubo completo (2,1 MB) só
         é buscado quando você pede um cruzamento ou a concentração por UF.
@@ -458,10 +459,10 @@ function AvisoDeColeta({ coleta }: { coleta: Coleta | null }) {
         ? ` pela ${coleta.falhas_seguidas}ª vez seguida`
         : ""}: {coleta.titulo ?? "causa não registrada"}.{" "}
       {dias !== null
-        ? <>Os números abaixo são da coleta de <b>{coleta.ultimo_sucesso?.slice(0, 10)}</b>
+        ? <>Os números abaixo são da coleta de <b>{dataTexto(coleta.ultimo_sucesso)}</b>
             {" "}({dias} dia{dias === 1 ? "" : "s"} atrás)
             {coleta.ultimo_mes_publicado
-              ? <> e vão até <b>{coleta.ultimo_mes_publicado}</b></>
+              ? <> e vão até <b>{mesTexto(coleta.ultimo_mes_publicado)}</b></>
               : null}.{" "}</>
         : <>Não há registro de coleta bem-sucedida anterior.{" "}</>}
       Nada foi sobrescrito: as travas de integridade seguraram o artefato
