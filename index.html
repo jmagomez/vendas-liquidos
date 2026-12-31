@@ -482,9 +482,12 @@ const nomesComp = () => porGrupo() ? gNomes : D.comps;
 const idComp = c => porGrupo() ? gMap[c] : c;
 
 // ===== filtros ==============================================================
+// Os nomes vem do CSV da ANP e entram em innerHTML: sem escape, um "<" ou "&"
+// na razao social quebraria a lista (e, no limite, viraria HTML executavel).
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function fillSelect(id, items, allLabel){
   const s = el(id);
-  s.innerHTML = `<option value="-1">${allLabel}</option>` + items.map((v,i)=>`<option value="${i}">${v}</option>`).join('');
+  s.innerHTML = `<option value="-1">${allLabel}</option>` + items.map((v,i)=>`<option value="${i}">${esc(v)}</option>`).join('');
 }
 // A selecao de companhia e guardada pelo NOME, nao pelo indice do <select>:
 // ligar/desligar o agrupamento por grupo economico reordena a lista inteira, e
@@ -862,7 +865,7 @@ function refreshRank(agg){
   const linhaHtml = (nome, v, vAnt, classe) => {
     const pAgora = pct(v, totAgora), pAntes = temAntes ? pct(vAnt, totAntes) : null;
     return `<tr class="${classe||''}">`
-      + `<td title="${nome.replace(/"/g,'&quot;')}">${shortName(nome)}</td>`
+      + `<td title="${esc(nome)}">${esc(shortName(nome))}</td>`
       + `<td>${nf.format(v)}</td>`
       + cel(pAgora, '%', false)
       + cel(pAntes, '%', false)
