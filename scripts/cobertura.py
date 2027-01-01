@@ -36,6 +36,7 @@ produtos. Dois cuidados deliberados:
   coleta, e ai a rotina para e alguem olha, em vez de o painel esconder 15 anos
   de historico sozinho.
 """
+from coleta import Trava
 
 JANELA = 12
 # 10% e folgado de proposito: o degrau real do diesel e de 1,5% (483 contra
@@ -70,7 +71,8 @@ def _degrau(serie: list[float]) -> tuple[int, float, float] | None:
     if achado is None:
         return None
     if achado[0] >= limite:
-        raise RuntimeError(
+        raise Trava(
+            "cobertura_encolheu",
             f"degrau de cobertura em posicao {achado[0]} de {n} meses, fora do "
             f"primeiro quarto da serie ({achado[1]:,.0f} -> {achado[2]:,.0f} mil "
             "m3 em 12 meses). Isso nao e entrada de cobertura: e produto que "
@@ -120,7 +122,8 @@ def conferir_contra_anterior(cobertura: dict, anterior) -> None:
     antes = (anterior.get("cobertura") or {}).get("inicio_comparavel")
     agora = cobertura.get("inicio_comparavel")
     if antes and agora and agora > antes:
-        raise RuntimeError(
+        raise Trava(
+            "cobertura_encolheu",
             f"regressao de cobertura: a serie comparavel comecava em {antes} e "
             f"agora comecaria em {agora}. Algum produto perdeu cobertura em anos "
             "que ja estavam cobertos. Artefato NAO foi alterado."

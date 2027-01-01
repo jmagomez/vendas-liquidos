@@ -12,7 +12,11 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
+import agentes as mod_agentes  # noqa: E402
+import cobertura as mod_cobertura  # noqa: E402
 import coleta as mod_coleta  # noqa: E402
+import membros as mod_membros  # noqa: E402
+import resumo_falha  # noqa: E402
 import update_dashboard as ud  # noqa: E402
 
 
@@ -162,6 +166,45 @@ def test_erro_sem_codigo_ainda_registra_a_mensagem(tmp_path, monkeypatch):
     e = mod_coleta.carregar(tmp_path)
     assert e["codigo"] == "erro_nao_classificado"
     assert "algo inesperado" in e["detalhe"]
+
+
+def _membros_em_dobro():
+    mod_membros.conferir_sem_sobreposicao({"a": ["2024-01"], "b": ["2024-01"]})
+
+
+def _buraco_no_membro():
+    mod_membros.conferir_contiguidade("a", ["2024-01", "2024-03"])
+
+
+def _produto_perdeu_anos():
+    mod_cobertura.conferir_contra_anterior(
+        {"inicio_comparavel": "2015-01"}, {"cobertura": {"inicio_comparavel": "2010-02"}})
+
+
+def _alias_com_erro_de_digitacao():
+    mod_agentes.aplicar({("2024-01", "VIBRA", "SP", "TRR", "Diesel B"): 1.0}, {"VIBRA": "VIBAR"})
+
+
+@pytest.mark.parametrize("trava, codigo", [
+    (_membros_em_dobro, "zip_reorganizado"),
+    (_buraco_no_membro, "arquivo_incompleto"),
+    (_produto_perdeu_anos, "cobertura_encolheu"),
+    (_alias_com_erro_de_digitacao, "mapa_de_agentes"),
+])
+def test_trava_dos_modulos_chega_ao_email_com_nome(trava, codigo, tmp_path, monkeypatch):
+    """Ate 01/2027 estas quatro chegavam como "erro não classificado"."""
+    monkeypatch.setattr(ud, "DIR_DADOS", tmp_path)
+    monkeypatch.setattr(ud, "_executar", trava)
+    assert ud.main() == 1
+    estado = mod_coleta.carregar(tmp_path)
+    assert estado["codigo"] == codigo
+    assert estado["titulo"] == mod_coleta.TITULOS[codigo]
+    assert resumo_falha.ACOES[codigo] in resumo_falha.corpo_html(estado, 3)
+
+
+def test_todo_codigo_tem_titulo_e_acao():
+    assert set(mod_coleta.TITULOS) == set(resumo_falha.ACOES)
+    assert mod_coleta.CODIGOS_DE_INTEGRIDADE <= set(mod_coleta.TITULOS)
 
 
 def _cai(exc):
