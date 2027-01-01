@@ -118,3 +118,11 @@ def test_saida_e_uma_linha_por_chave():
                  1: [("SMALL", "Diesel B", 1.0)]}, parciais=["2026-08"])
     for valor in re_.resumo(d).values():
         assert "\n" not in str(valor)
+
+
+def test_variacao_que_arredonda_a_zero_sai_sem_sinal():
+    """"-0,0%" anunciava uma queda que o proprio numero desmente."""
+    assert re_._sinal(-0.04) == "0,0"
+    assert re_._sinal(0.04) == "0,0"
+    assert re_._sinal(-0.06) == "-0,1"
+    assert re_._sinal(2.34) == "+2,3"
