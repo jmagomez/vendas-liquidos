@@ -44,6 +44,10 @@ CODIGOS_DE_INTEGRIDADE = frozenset({
     "regressao_de_meses",
     "mes_fechado_encolheu",
     "mojibake",
+    "arquivo_incompleto",
+    "zip_reorganizado",
+    "cobertura_encolheu",
+    "mapa_de_agentes",
 })
 
 # Unico codigo que tem direito a escada. A lista e de inclusao, e nao de
@@ -60,8 +64,44 @@ TITULOS = {
     "regressao_de_meses": "A série encolheu em relação ao artefato publicado",
     "mes_fechado_encolheu": "Um mês já consolidado mudou de volume",
     "mojibake": "O texto do CSV veio corrompido na decodificação",
+    "arquivo_incompleto": "O arquivo da ANP veio incompleto",
+    "zip_reorganizado": "A ANP reorganizou os arquivos do zip",
+    "cobertura_encolheu": "Um produto perdeu cobertura na série",
+    "mapa_de_agentes": "O mapa de nomes de agentes precisa de revisão",
     "erro_nao_classificado": "A rotina caiu por um erro não classificado",
 }
+
+
+class Trava(RuntimeError):
+    """Trava de integridade que disparou, com o nome do que disparou.
+
+    Ate 12/2026 toda trava era um RuntimeError de mensagem livre, e o e-mail
+    de falha dizia apenas "se a falha veio de uma das travas de integridade
+    (layout do CSV, regressao de meses, mes fechado encolhendo)" -- sem saber
+    qual das tres, nem se o data.js havia sido tocado. O `codigo` existe para
+    que o e-mail e o painel NOMEIEM a trava em vez de listar as hipoteses.
+
+    Os codigos sao as chaves de TITULOS, que e quem transforma isto em texto
+    para humano. Vale para todos os modulos da rotina: ate 01/2027 as travas de
+    membros.py, cobertura.py e agentes.py eram RuntimeError sem codigo, e o
+    e-mail as chamava de "erro não classificado".
+    """
+
+    def __init__(self, codigo: str, mensagem: str):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
+class FonteIndisponivel(Trava):
+    """A ANP nao respondeu. Severidade diferente de "o dado esta errado".
+
+    Rede caida e espera; layout mudado e trabalho. Misturar as duas foi o que
+    fez a rodada #26 (28/11/2026, oito ConnectionResetError seguidos) terminar
+    vermelha do mesmo jeito que a #27, que era um problema de verdade.
+    """
+
+    def __init__(self, mensagem: str):
+        super().__init__("fonte_indisponivel", mensagem)
 
 
 def classificar_mensagem(mensagem: str) -> str:
