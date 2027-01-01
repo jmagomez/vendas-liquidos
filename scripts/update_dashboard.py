@@ -753,6 +753,14 @@ def resumir_fonte(membros, stats: dict, herdados=None) -> dict:
     }
 
 
+def _meta_publicado() -> bytes | None:
+    """Conteudo de data/meta.json, o primeiro artefato que a rotina grava."""
+    try:
+        return (DIR_DADOS / "meta.json").read_bytes()
+    except OSError:
+        return None
+
+
 def _executar() -> dict:
     """A rotina em si. Devolve o resumo que vai para data/coleta.json."""
     anterior = carregar_anterior()
@@ -849,16 +857,17 @@ def main() -> int:
     if servidor and repo and run_id:
         run = f"{servidor}/{repo}/actions/runs/{run_id}"
 
+    meta_antes = _meta_publicado()
     try:
         resumo = _executar()
     except BaseException as exc:                    # noqa: BLE001
-        # O data.js só é escrito no fim de `_executar`, depois de todas as
-        # travas. Qualquer exceção daqui significa que ele NÃO foi tocado —
-        # e agora isso é afirmado, não suposto como no e-mail antigo.
+        # Os artefatos só são escritos no fim de `_executar`, depois de todas as
+        # travas, mas são seis arquivos: uma queda no meio deixa uns novos e
+        # outros velhos. Por isso o "não foi alterado" do e-mail é medido aqui.
         codigo = getattr(exc, "codigo", None) or mod_coleta.classificar_mensagem(str(exc))
         estado = mod_coleta.registrar_falha(
             DIR_DADOS, codigo=codigo, detalhe=str(exc),
-            data_js_tocado=False, run=run)
+            data_js_tocado=_meta_publicado() != meta_antes, run=run)
         print(mod_coleta.linha_de_log(estado), flush=True)
         if estado["nivel"] == "aviso":
             # Fonte fora do ar há pouco: degrada e avisa. O painel passa a

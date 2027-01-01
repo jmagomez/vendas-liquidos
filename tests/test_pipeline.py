@@ -184,3 +184,23 @@ def test_data_js_gerado_e_relido_identico(rodar):
     assert idx["qtd"] == len(ud.CAMPOS) - 1
     assert data_js.ultimo_mes_completo(d) == d["months"][-2]
     assert len(data_js.meses_completos(d)) == len(d["months"]) - 1
+
+
+def test_queda_no_meio_da_escrita_nao_diz_que_nada_mudou(rodar, monkeypatch, tmp_path):
+    """Sao seis artefatos: se o segundo falhar, o primeiro ja foi trocado, e o
+    e-mail afirmava "o data.js NAO foi alterado"."""
+    original = ud.data_js.cubos.codificar
+
+    def falha(data):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(ud.data_js.cubos, "codificar", falha)
+    monkeypatch.setattr(ud, "baixar", lambda: [(ud.ALVO_CSV, csv_da_anp())])
+    assert ud.main() == 1
+    assert mod_coleta.carregar(tmp_path / "data")["data_js_tocado"] is True
+
+    # Trava de integridade dispara antes da escrita: ai sim, nada foi tocado.
+    monkeypatch.setattr(ud.data_js.cubos, "codificar", original)
+    monkeypatch.setattr(ud, "baixar", lambda: [(ud.ALVO_CSV, b"Ano;Mes\n2026;1\n")])
+    assert ud.main() == 1
+    assert mod_coleta.carregar(tmp_path / "data")["data_js_tocado"] is False

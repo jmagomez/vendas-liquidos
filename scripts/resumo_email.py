@@ -28,8 +28,9 @@ def _br(valor: float, casas: int = 0) -> str:
 
 
 def _sinal(valor: float) -> str:
-    """Variação com sinal e vírgula decimal: +2,3."""
-    return f"{valor:+.1f}".replace(".", ",")
+    """Variação com sinal e vírgula decimal: +2,3. O que arredonda a zero sai sem sinal."""
+    txt = f"{valor:+.1f}".replace(".", ",")
+    return txt[1:] if txt[1:] == "0,0" else txt
 
 
 def _mes_br(mes: str) -> str:
