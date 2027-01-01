@@ -57,6 +57,25 @@ ACOES = {
         "passou de latin-1 para UTF-8). Veja scripts/leitura.py: a detecção é "
         "automática, então mojibake aqui significa um encoding que ela ainda não cobre."
     ),
+    "arquivo_incompleto": (
+        "O zip trouxe membro vazio, com buraco ou com meses demais pela metade. Costuma "
+        "ser publicação em andamento: rode de novo no dia seguinte. Se repetir, rode o "
+        "\"Diagnostico do zip da ANP (read-only)\" e compare os meses de cada membro."
+    ),
+    "zip_reorganizado": (
+        "A divisão dos meses entre os arquivos do zip mudou (mês em dois membros, lacuna "
+        "nova ou nenhum membro de vendas). Rode o \"Diagnostico do zip da ANP "
+        "(read-only)\" e ajuste scripts/membros.py às faixas novas; somar dois membros "
+        "com o mesmo mês dobraria o volume."
+    ),
+    "cobertura_encolheu": (
+        "Um produto deixou de aparecer em anos que já estavam cobertos. Confira no zip se "
+        "ele sumiu, mudou de nome ou de arquivo, antes de tocar em scripts/cobertura.py."
+    ),
+    "mapa_de_agentes": (
+        "O problema está no mapa de nomes do repositório, não na ANP: corrija o nome "
+        "citado acima no arquivo de aliases e rode de novo."
+    ),
     "erro_nao_classificado": (
         "Sem categoria conhecida — leia a mensagem acima e o log da rodada. Se for uma "
         "falha que vale nomear, acrescente o código em scripts/coleta.py (TITULOS) e "

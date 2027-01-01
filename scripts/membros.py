@@ -35,6 +35,8 @@ mes passa a vir da fonte, revalidado como todos os outros.
 """
 import re
 
+from coleta import Trava
+
 # Membros da familia de vendas. O zip tambem traz Entregas (distribuidor,
 # fornecedor, historico) e Importacao -- bases DIFERENTES, com outro grao e
 # outras colunas. Misturar familias foi o erro da primeira versao do relatorio
@@ -120,10 +122,11 @@ def conferir_contiguidade(nome: str, meses) -> None:
     """
     meses = sorted(meses)
     if not meses:
-        raise RuntimeError(f"membro {nome} nao produziu nenhum mes")
+        raise Trava("arquivo_incompleto", f"membro {nome} nao produziu nenhum mes")
     faltando = [m for m in meses_entre(meses[0], meses[-1]) if m not in set(meses)]
     if faltando:
-        raise RuntimeError(
+        raise Trava(
+            "arquivo_incompleto",
             f"membro {nome} tem {len(faltando)} buraco(s) dentro da propria faixa "
             f"({meses[0]} a {meses[-1]}): {faltando[:6]}. Arquivo incompleto; "
             "data.js NAO foi alterado."
@@ -146,7 +149,8 @@ def conferir_sem_sobreposicao(cobertura_por_membro: dict) -> None:
             else:
                 visto[m] = nome
     if conflitos:
-        raise RuntimeError(
+        raise Trava(
+            "zip_reorganizado",
             f"membros do zip se sobrepoem em {len(conflitos)} mes(es) — somar os "
             f"dois dobraria o mes. data.js NAO foi alterado. {conflitos[:5]}"
         )
@@ -189,7 +193,8 @@ def herdar_lacunas(agg, anterior, max_herdados: int = MAX_MESES_HERDADOS) -> lis
         return []
 
     if len(lacunas) > max_herdados:
-        raise RuntimeError(
+        raise Trava(
+            "regressao_de_meses",
             f"{len(lacunas)} meses faltam na fonte e precisariam ser herdados "
             f"({lacunas[0]} a {lacunas[-1]}), acima do teto de {max_herdados}. "
             "Isso nao e a lacuna conhecida de 2017 — e a fonte encolhendo. "
@@ -200,7 +205,8 @@ def herdar_lacunas(agg, anterior, max_herdados: int = MAX_MESES_HERDADOS) -> lis
     if herdados_antes is not None:
         novos = sorted(set(lacunas) - set(herdados_antes))
         if novos:
-            raise RuntimeError(
+            raise Trava(
+                "zip_reorganizado",
                 f"a lacuna da fonte CRESCEU: {len(novos)} mes(es) novo(s) "
                 f"({novos[:6]}) alem dos ja conhecidos ({sorted(herdados_antes)[:6]}). "
                 "Lacuna nova e hipotese sobre a origem, nao coisa para remendar. "
@@ -209,7 +215,8 @@ def herdar_lacunas(agg, anterior, max_herdados: int = MAX_MESES_HERDADOS) -> lis
 
     campos = data_js.campos_de(anterior)
     if "prod" not in campos:
-        raise RuntimeError(
+        raise Trava(
+            "zip_reorganizado",
             "o data.js anterior e do formato legado (sem produto na chave) e nao "
             "da para herdar meses dele sem inventar a dimensao de produto. "
             "Rode uma vez com a fonte cobrindo a serie inteira antes."

@@ -20,37 +20,7 @@ import data_js
 import leitura
 import membros as mod_membros
 import requests
-
-
-class Trava(RuntimeError):
-    """Trava de integridade que disparou, com o nome do que disparou.
-
-    Ate 12/2026 toda trava era um RuntimeError de mensagem livre, e o e-mail
-    de falha dizia apenas "se a falha veio de uma das travas de integridade
-    (layout do CSV, regressao de meses, mes fechado encolhendo)" -- sem saber
-    qual das tres, nem se o data.js havia sido tocado. O `codigo` existe para
-    que o e-mail e o painel NOMEIEM a trava em vez de listar as hipoteses.
-
-    Os codigos estao em scripts/coleta.py (TITULOS), que e quem transforma
-    isto em texto para humano.
-    """
-
-    def __init__(self, codigo: str, mensagem: str):
-        super().__init__(mensagem)
-        self.codigo = codigo
-
-
-class FonteIndisponivel(Trava):
-    """A ANP nao respondeu. Severidade diferente de "o dado esta errado".
-
-    Rede caida e espera; layout mudado e trabalho. Misturar as duas foi o que
-    fez a rodada #26 (28/11/2026, oito ConnectionResetError seguidos) terminar
-    vermelha do mesmo jeito que a #27, que era um problema de verdade.
-    """
-
-    def __init__(self, mensagem: str):
-        super().__init__("fonte_indisponivel", mensagem)
-
+from coleta import FonteIndisponivel, Trava
 
 URL_ZIP = ("https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/"
            "arquivos/mdpg/liquidos.zip")
@@ -147,7 +117,8 @@ def _extrair_do_zip(blob):
     achados = [n for n in sorted(zf.namelist())
                if mod_membros.e_membro_de_vendas(n)]
     if not achados:
-        raise RuntimeError(
+        raise Trava(
+            "zip_reorganizado",
             f"nenhum membro Liquidos_Vendas_* no zip ({zf.namelist()[:10]})")
     print(f"[update] membros de vendas no zip: {achados}")
     return [(n, zf.read(n)) for n in achados]
@@ -328,7 +299,7 @@ def agregar(conteudo: bytes, stats: dict | None = None):
 
     primeira = next(r, None)
     if primeira is None:
-        raise RuntimeError("CSV da ANP veio vazio")
+        raise Trava("arquivo_incompleto", "CSV da ANP veio vazio")
 
     # QUAL LAYOUT: decidido pelo NUMERO DE COLUNAS, e nao pela presenca de
     # cabecalho. Ate 05/12/2026 o criterio era "tem cabecalho?", porque o
@@ -574,7 +545,8 @@ def classificar_meses(agg):
         parciais.append(m)
 
     if len(parciais) > MAX_MESES_PARCIAIS:
-        raise RuntimeError(
+        raise Trava(
+            "arquivo_incompleto",
             f"{len(parciais)} meses seguidos abaixo do limiar ({', '.join(reversed(parciais))}). "
             "Isso não é a ponta em formação — é o arquivo da ANP inteiro suspeito. "
             "data.js NÃO foi alterado."

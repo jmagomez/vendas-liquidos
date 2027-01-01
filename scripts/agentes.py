@@ -47,6 +47,8 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
+from coleta import Trava
+
 # Sufixos societarios, usados SO para detectar candidatos -- nunca para fundir.
 SUFIXOS = (
     "SA", "S A", "LTDA", "ME", "EPP", "EIRELI", "EIRELLI", "CIA",
@@ -126,7 +128,8 @@ def carregar_aliases(caminho) -> dict:
         if variante not in motivos:
             problemas.append(f"{variante!r} sem motivo registrado")
     if problemas:
-        raise RuntimeError(
+        raise Trava(
+            "mapa_de_agentes",
             f"mapa de aliases invalido ({caminho.name}): " + " | ".join(problemas[:5])
         )
     return de
@@ -165,7 +168,8 @@ def aplicar(agg, aliases: dict):
     suspeitos = sorted(destino for variante, destino in aliases.items()
                        if variante in agentes_antes and destino not in agentes_antes)
     if suspeitos:
-        raise RuntimeError(
+        raise Trava(
+            "mapa_de_agentes",
             f"{len(suspeitos)} alias renomeiam um agente REAL para um nome que nao "
             f"aparece nos dados (erro de digitacao no mapa?): {suspeitos[:5]}. "
             "data.js NAO foi alterado."
@@ -185,7 +189,8 @@ def aplicar(agg, aliases: dict):
     # seria uma fracao enorme. Ate TOLERANCIA_FUSOES fusoes passam sem discussao;
     # acima disso, tambem tem de caber na fracao.
     if sumidos > max(TOLERANCIA_FUSOES, len(agentes_antes) * MAX_FRACAO_FUNDIDA):
-        raise RuntimeError(
+        raise Trava(
+            "mapa_de_agentes",
             f"os aliases fundiram {sumidos} de {len(agentes_antes)} agentes "
             f"({sumidos / len(agentes_antes):.0%}), acima do limite de "
             f"{MAX_FRACAO_FUNDIDA:.0%}. Isso nao e limpeza de grafia, e "
