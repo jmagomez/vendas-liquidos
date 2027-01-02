@@ -34,9 +34,8 @@ import requests
 BASE = Path(__file__).resolve().parents[1]
 URL_ZIP = ("https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/"
            "arquivos/mdpg/liquidos.zip")
-HEADERS = {"User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                          "AppleWebKit/537.36 (KHTML, like Gecko) "
-                          "Chrome/126.0 Safari/537.36")}
+# Igual ao de update_dashboard.py, que este script nao importa de proposito (ver acima).
+HEADERS = {"User-Agent": "vendas-liquidos/1.0 (+https://github.com/jmagomez/vendas-liquidos)"}
 TIMEOUT = 300
 TENTATIVAS = 3
 CANDIDATOS = ("utf-8-sig", "cp1252", "latin-1")
