@@ -59,9 +59,8 @@ ORCAMENTO = 25 * 60       # relogio total de tentativas, contra os 45 min do job
 # desistir, e 8 tentativas assim estourariam o job. 30s para conectar e
 # generoso para um servidor vivo e rapido para um morto.
 TIMEOUT = (30, 300)
-HEADERS = {"User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                          "AppleWebKit/537.36 (KHTML, like Gecko) "
-                          "Chrome/126.0 Safari/537.36")}
+# A coleta diz quem e, sem imitar navegador.
+HEADERS = {"User-Agent": "vendas-liquidos/1.0 (+https://github.com/jmagomez/vendas-liquidos)"}
 
 
 def _get(url):
