@@ -18,6 +18,7 @@ import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
+import inspecionar_zip  # noqa: E402
 import update_dashboard as ud  # noqa: E402
 
 ZIP_MINIMO = b"PK\x03\x04resto"
@@ -176,3 +177,9 @@ def test_timeout_e_tupla_conexao_leitura():
     ar, cada tentativa segurava 5 minutos antes de desistir."""
     assert isinstance(ud.TIMEOUT, tuple) and len(ud.TIMEOUT) == 2
     assert ud.TIMEOUT[0] <= 60 < ud.TIMEOUT[1]
+
+
+def test_coleta_se_identifica_como_robo():
+    """Ate 02/01/2027 a coleta se apresentava a ANP como Chrome no Windows."""
+    for modulo in (ud, inspecionar_zip):
+        assert modulo.HEADERS["User-Agent"].startswith("vendas-liquidos/")

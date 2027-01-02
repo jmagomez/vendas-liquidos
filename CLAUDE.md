@@ -13,7 +13,7 @@ errado sem avisar ninguém.** Tudo abaixo existe por causa disso.
 
 ```bash
 # ETL (raiz) — tudo offline, nada baixa da ANP
-python -m pytest                     # 200 testes
+python -m pytest
 ruff check .
 
 python scripts/update_dashboard.py   # rodada REAL: baixa ~227 MB da ANP
@@ -21,7 +21,7 @@ python scripts/update_dashboard.py   # rodada REAL: baixa ~227 MB da ANP
 # Painel
 cd web
 npm ci                               # ci, não install — ver "Dependências"
-npm run typecheck && npm test && npm run build   # 40 testes
+npm run typecheck && npm test && npm run build
 ```
 
 ## A rotina
@@ -134,6 +134,8 @@ integridade sem dizer qual disparou — ver "Estado da coleta" abaixo.
 - **publica um arquivo cujo nome mente**: `Historico_2007_a_2017.csv` termina
   em 2016-12. Por isso 2017 é herdado do artefato anterior e **não é mais
   reproduzível a partir do zip de hoje**;
+- **aceita o coletor identificado**: desde 02/01/2027 ele leva o nome do projeto, e
+  o zip de 22 MB veio inteiro (diagnóstico #5). Se ela recusar, não imite navegador;
 - **derruba a conexão** por minutos a fio (runs #24 e #25) — daí o orçamento de
   25 min no retry;
 - **lista o mês corrente** assim que o primeiro agente declara: em 2026-09-05,
