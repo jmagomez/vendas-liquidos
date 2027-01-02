@@ -68,6 +68,12 @@ ACOES = {
         "(read-only)\" e ajuste scripts/membros.py às faixas novas; somar dois membros "
         "com o mesmo mês dobraria o volume."
     ),
+    "endereco_recusado": (
+        "Abra https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos "
+        "no navegador e procure o arquivo de vendas de combustíveis líquidos. Se o endereço do zip "
+        "mudou (404 ou 410), atualize URL_ZIP e URL_CSV em scripts/update_dashboard.py. Se for 403, "
+        "a ANP recusou o robô: peça a liberação a ela, sem disfarçar quem baixa."
+    ),
     "cobertura_encolheu": (
         "Um produto deixou de aparecer em anos que já estavam cobertos. Confira no zip se "
         "ele sumiu, mudou de nome ou de arquivo, antes de tocar em scripts/cobertura.py."

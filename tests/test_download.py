@@ -10,8 +10,10 @@ Estes testes travam a politica nova sem gastar relogio: `baixar` recebe
 `dormir`, `agora` e `aleatorio` injetados, entao da para provar que o
 orcamento e respeitado em microssegundos.
 """
+import io
 import os
 import sys
+import zipfile
 
 import pytest
 import requests
@@ -183,3 +185,52 @@ def test_coleta_se_identifica_como_robo():
     """Ate 02/01/2027 a coleta se apresentava a ANP como Chrome no Windows."""
     for modulo in (ud, inspecionar_zip):
         assert modulo.HEADERS["User-Agent"].startswith("vendas-liquidos/")
+
+
+# --- resposta que chegou e nao presta nao e "fonte fora do ar" ----------------
+
+def _http(codigo):
+    def falhar(url):
+        r = requests.Response()
+        r.status_code = codigo
+        raise requests.HTTPError(f"HTTP {codigo}", response=r)
+    return falhar
+
+
+def _zip_sem_vendas():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Outro_Assunto.csv", "x")
+    return buf.getvalue()
+
+
+def test_zip_reorganizado_nao_vira_rede_fora(relogio, monkeypatch):
+    """O zip chegava, a trava disparava e o `except` a transformava em "ANP indisponível":
+    oito tentativas e job verde, com o painel parado."""
+    monkeypatch.setattr(ud, "_get", lambda url: _zip_sem_vendas())
+    with pytest.raises(ud.Trava) as e:
+        ud.baixar(dormir=relogio.dormir, agora=relogio.agora)
+    assert e.value.codigo == "zip_reorganizado"
+    assert relogio.t == 0.0
+
+
+def test_zip_reorganizado_ainda_usa_o_csv_solto(relogio, monkeypatch):
+    monkeypatch.setattr(ud, "_get", lambda url: _zip_sem_vendas() if url == ud.URL_ZIP else b"Ano;Mes")
+    assert ud.baixar(dormir=relogio.dormir, agora=relogio.agora) == [(ud.ALVO_CSV, b"Ano;Mes")]
+
+
+@pytest.mark.parametrize("codigo, esperado", [
+    (404, "endereco_recusado"), (403, "endereco_recusado"),
+    (503, "fonte_indisponivel"), (429, "fonte_indisponivel"),
+])
+def test_resposta_definitiva_exige_gente_e_a_passageira_espera(codigo, esperado, relogio, monkeypatch):
+    monkeypatch.setattr(ud, "_get", _http(codigo))
+    with pytest.raises(ud.Trava) as e:
+        ud.baixar(dormir=relogio.dormir, agora=relogio.agora, aleatorio=lambda: 0.5)
+    assert e.value.codigo == esperado
+
+
+def test_404_misturado_com_queda_de_rede_continua_espera(relogio, monkeypatch):
+    monkeypatch.setattr(ud, "_get", lambda url: reset() if url == ud.URL_ZIP else _http(404)(url))
+    with pytest.raises(ud.FonteIndisponivel):
+        ud.baixar(dormir=relogio.dormir, agora=relogio.agora, aleatorio=lambda: 0.5)
