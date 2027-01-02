@@ -63,6 +63,11 @@ TIMEOUT = (30, 300)
 HEADERS = {"User-Agent": "vendas-liquidos/1.0 (+https://github.com/jmagomez/vendas-liquidos)"}
 
 
+# Resposta que nao muda com espera: o arquivo saiu do lugar ou a origem recusou o robo.
+# 408 e 429 ficam de fora: esses pedem paciencia.
+RESPOSTAS_DEFINITIVAS = frozenset({"http 401", "http 403", "http 404", "http 410"})
+
+
 def _get(url):
     r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
@@ -152,7 +157,7 @@ def baixar(dormir=time.sleep, agora=time.monotonic, aleatorio=random.random):
     politica sem gastar 25 minutos de relogio de verdade.
     """
     limite = agora() + ORCAMENTO
-    modos, ultima_falha = [], None
+    modos, ultima_falha, trava = [], None, None
     for tentativa in range(1, TENTATIVAS + 1):
         espera = espera_da_tentativa(tentativa, aleatorio)
         if espera:
@@ -166,6 +171,8 @@ def baixar(dormir=time.sleep, agora=time.monotonic, aleatorio=random.random):
         try:
             return _interpretar(_get(URL_ZIP))
         except Exception as exc:
+            if isinstance(exc, Trava):
+                trava = exc
             modos.append(classificar_falha(exc))
             ultima_falha = f"zip: {classificar_falha(exc)}: {str(exc)[:100]}"
         try:
@@ -174,10 +181,21 @@ def baixar(dormir=time.sleep, agora=time.monotonic, aleatorio=random.random):
             modos.append(classificar_falha(exc))
             ultima_falha = (f"{ultima_falha} | csv: {classificar_falha(exc)}: "
                             f"{str(exc)[:100]}")
+            if isinstance(exc, Trava):
+                trava = exc
+        # O zip CHEGOU e nao presta: esperar nao conserta. Ate 01/2027 a trava virava
+        # "a ANP nao respondeu", aviso verde por duas rodadas, ou seja, um mes calado.
+        if trava:
+            raise trava
         if agora() >= limite:
             ultima_falha = f"{ultima_falha} | orcamento esgotado"
             break
     resumo = ", ".join(f"{m} x{modos.count(m)}" for m in dict.fromkeys(modos))
+    if modos and all(m in RESPOSTAS_DEFINITIVAS for m in modos):
+        raise Trava(
+            "endereco_recusado",
+            f"a ANP respondeu a todas as {len(modos)} requisições, mas não entregou o arquivo "
+            f"[{resumo}]. Última: {ultima_falha}")
     raise FonteIndisponivel(
         f"ANP indisponível: {len(modos)} requisição(ões) falharam em "
         f"{agora() - (limite - ORCAMENTO):.0f}s [{resumo}]. Última: {ultima_falha}")
