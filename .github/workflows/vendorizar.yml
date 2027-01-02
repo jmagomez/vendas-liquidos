@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Baixa e versiona
         env:
@@ -55,6 +55,8 @@ jobs:
           grep -q "window.Chart" vendor/chart.umd.js
 
       - name: Commita
+        env:
+          VERSAO: ${{ inputs.versao }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -63,5 +65,5 @@ jobs:
             echo "::notice::vendor/chart.umd.js já está nesta versão."
             exit 0
           fi
-          git commit -m "Versiona Chart.js ${{ inputs.versao }} em vendor/"
+          git commit -m "Versiona Chart.js ${VERSAO} em vendor/"
           git push
