@@ -209,7 +209,7 @@ corrente, o que não está.
 |---|---|
 | `estado` | `ok`, `degradado` ou `falha` |
 | `nivel` | `ok`, `aviso` ou `erro` — é o que o workflow usa para decidir o e-mail |
-| `codigo` | qual trava: `layout_csv`, `regressao_de_meses`, `mes_fechado_encolheu`, `mojibake`, `fonte_indisponivel`, `erro_nao_classificado` |
+| `codigo` | qual trava: `layout_csv`, `regressao_de_meses`, `mes_fechado_encolheu`, `mojibake`, `zip_reorganizado`, `endereco_recusado`, `fonte_indisponivel`, `erro_nao_classificado` (lista completa em `coleta.TITULOS`) |
 | `detalhe` | a mensagem que a trava produziu, sem reescrita |
 | `ultimo_sucesso` / `ultimo_mes_publicado` | de quando é o número que está na tela |
 | `falhas_seguidas` | a contagem que faz o aviso virar erro |
@@ -222,6 +222,11 @@ primeira — esperar não conserta layout que mudou. Erro **não classificado**
 também é erro na primeira: `coleta.CODIGOS_QUE_ESCALAM` é lista de inclusão
 porque, na primeira versão, a regra "tudo que não é integridade escala" fazia
 um bug novo terminar o job verde, tratado como oscilação de rede.
+
+**Resposta ruim não é ausência de resposta.** Em `baixar`, zip que chegou sem
+membro de vendas vira `zip_reorganizado` na hora, e HTTP 401, 403, 404 ou 410 em
+todas as tentativas vira `endereco_recusado`. Até 01/2027 os dois saíam como
+`fonte_indisponivel`: aviso verde por duas rodadas, ou seja, um mês calado.
 
 Ao criar uma trava nova, levante `update_dashboard.Trava("codigo", msg)` e
 acrescente o código em `coleta.TITULOS` e a ação correspondente em

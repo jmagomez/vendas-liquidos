@@ -46,6 +46,7 @@ CODIGOS_DE_INTEGRIDADE = frozenset({
     "mojibake",
     "arquivo_incompleto",
     "zip_reorganizado",
+    "endereco_recusado",
     "cobertura_encolheu",
     "mapa_de_agentes",
 })
@@ -66,6 +67,7 @@ TITULOS = {
     "mojibake": "O texto do CSV veio corrompido na decodificação",
     "arquivo_incompleto": "O arquivo da ANP veio incompleto",
     "zip_reorganizado": "A ANP reorganizou os arquivos do zip",
+    "endereco_recusado": "A ANP respondeu, mas não entregou o arquivo",
     "cobertura_encolheu": "Um produto perdeu cobertura na série",
     "mapa_de_agentes": "O mapa de nomes de agentes precisa de revisão",
     "erro_nao_classificado": "A rotina caiu por um erro não classificado",
